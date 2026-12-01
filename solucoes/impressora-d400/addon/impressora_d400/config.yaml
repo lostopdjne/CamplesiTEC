@@ -1,0 +1,49 @@
+# Add-on local "Impressora D400" — Home Assistant (V1.0, 16/11/2026)
+# Imprime PDF (etiquetas 10x15 do Mercado Livre) na térmica D400 via Bluetooth LE.
+# Instalação: copiar esta pasta para /local_apps/impressora_d400 (HA antigo: /addons) e instalar em "Apps locais".
+name: "Impressora D400"
+version: "1.0.0"
+slug: "impressora_d400"
+description: "Imprime PDF (etiquetas 10x15 do Mercado Livre) na térmica D400 via Bluetooth LE"
+url: "https://github.com/lostopdjne/CamplesiTEC"
+arch:
+  - aarch64
+init: false
+startup: application
+boot: auto
+# Bluetooth pelo D-Bus do sistema (BlueZ do HA OS); não precisa de privilégios extras
+host_dbus: true
+# PDFs gravados pelo Node-RED em /media/mlenvios (e /share), somente leitura
+map:
+  - media:ro
+  - share:ro
+
+# A porta no host fica DESLIGADA por padrão (preencha 8099 só se quiser acessar pela rede local)
+ports:
+  8099/tcp: null
+ports_description:
+  8099/tcp: "API HTTP (opcional na rede local; o Node-RED usa a rede interna do HA)"
+options:
+  mac: "00:00:00:00:00:00"
+  caracteristica: "00002af1-0000-1000-8000-00805f9b34fb"
+  largura_mm: 100
+  altura_mm: 150
+  gap_mm: 2
+  pausa_pacote_ms: 8
+  pausa_entre_etiquetas_s: 4
+  tentativas: 3
+  busca_s: 15
+  max_paginas: 50
+  token: ""
+schema:
+  mac: match(^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$)
+  caracteristica: match(^[0-9a-fA-F-]{36}$)
+  largura_mm: int(20,120)
+  altura_mm: int(20,300)
+  gap_mm: int(0,10)
+  pausa_pacote_ms: int(0,100)
+  pausa_entre_etiquetas_s: int(0,30)
+  tentativas: int(1,5)
+  busca_s: int(5,60)
+  max_paginas: int(1,200)
+  token: password?

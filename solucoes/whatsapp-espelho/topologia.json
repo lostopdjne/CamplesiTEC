@@ -1,0 +1,119 @@
+[
+  {
+    "id": 1,
+    "type": "tab",
+    "outputs": []
+  },
+  {
+    "id": 2,
+    "type": "group",
+    "outputs": []
+  },
+  {
+    "id": 3,
+    "type": "group",
+    "outputs": []
+  },
+  {
+    "id": 4,
+    "type": "group",
+    "outputs": []
+  },
+  {
+    "id": 5,
+    "type": "server-events",
+    "outputs": [
+      [
+        6
+      ]
+    ]
+  },
+  {
+    "id": 6,
+    "type": "function",
+    "outputs": [
+      [
+        7
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "id": 7,
+    "type": "delay",
+    "outputs": [
+      [
+        8
+      ]
+    ]
+  },
+  {
+    "id": 8,
+    "type": "api-call-service",
+    "outputs": [
+      []
+    ]
+  },
+  {
+    "id": 9,
+    "type": "inject",
+    "outputs": [
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "id": 10,
+    "type": "file in",
+    "outputs": [
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "id": 11,
+    "type": "function",
+    "outputs": [
+      []
+    ]
+  },
+  {
+    "id": 12,
+    "type": "catch",
+    "outputs": [
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "id": 13,
+    "type": "file",
+    "outputs": [
+      []
+    ]
+  },
+  {
+    "id": 14,
+    "type": "catch",
+    "outputs": [
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "id": 15,
+    "type": "debug",
+    "outputs": []
+  },
+  {
+    "id": 16,
+    "type": "server",
+    "outputs": []
+  }
+]

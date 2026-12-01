@@ -1,0 +1,618 @@
+
+
+input_boolean:
+
+  estoque_acessorios_configurado:
+    name: Estoque de acessórios • Carga inicial concluída
+    icon: mdi:check
+
+  estoque_acessorios_configurado_v2:
+    name: Estoque de acessórios • Configuração V2.0 concluída
+    icon: mdi:check
+
+  estoque_aviso_venda_operador_a:
+    name: Aviso na venda • operador_a
+    icon: mdi:cart-alert
+  estoque_aviso_venda_operador_b:
+    name: Aviso na venda • operador_b
+    icon: mdi:cart-alert
+
+  estoque_acessorios_baixa_agencia:
+    name: Baixa ao receber na agência
+    icon: mdi:package-down
+
+input_select:
+  estoque_acessorios_item:
+    name: Acessório
+    icon: mdi:package-variant
+    options:
+      - "➕ Novo acessório"
+
+input_text:
+  estoque_acessorios_nome:
+    name: Nome
+    icon: mdi:form-textbox
+    min: 0
+    max: 60
+  estoque_acessorios_unidade:
+    name: Unidade
+    icon: mdi:ruler
+    min: 0
+    max: 10
+  estoque_acessorios_fornecedor:
+    name: Fornecedor / link
+    icon: mdi:store
+    min: 0
+    max: 255
+
+input_number:
+  estoque_acessorios_estoque:
+    name: Estoque atual
+    icon: mdi:package-variant-closed
+    min: 0
+    max: 100000
+    step: 1
+    mode: box
+  estoque_acessorios_minimo:
+    name: Mínimo (amarelo)
+    icon: mdi:alert
+    min: 0
+    max: 100000
+    step: 1
+    mode: box
+  estoque_acessorios_critico:
+    name: Crítico (vermelho)
+    icon: mdi:alert-octagon
+    min: 0
+    max: 100000
+    step: 1
+    mode: box
+  estoque_acessorios_custo:
+    name: Custo unitário
+    icon: mdi:cash
+    min: 0
+    max: 100000
+    step: 0.01
+    mode: box
+    unit_of_measurement: R$
+  estoque_acessorios_movimento:
+    name: Movimentar
+    icon: mdi:swap-vertical
+    min: 1
+    max: 10000
+    step: 1
+    mode: box
+
+script:
+
+  estoque_acessorios_atualizar_lista:
+    alias: Estoque de acessórios • Atualizar lista
+    icon: mdi:format-list-bulleted
+    mode: queued
+    max: 5
+    fields:
+      manter:
+        description: Código a deixar selecionado (ex. ACS13)
+        example: ACS13
+    sequence:
+      - variables:
+          novo: "➕ Novo acessório"
+          itens: "{{ state_attr('sensor.estoque_acessorios', 'itens') or {} }}"
+          atual: "{{ states('input_select.estoque_acessorios_item') }}"
+          alvo: "{{ manter | default(atual.split(' · ')[0] if ' · ' in atual else '', true) }}"
+          opcoes: >-
+            {% set ns = namespace(l=[]) %}
+            {% for c in itens.keys() | sort %}{% set ns.l = ns.l + [c ~ ' · ' ~ itens[c].n] %}{% endfor %}
+            {{ [novo] + ns.l }}
+          escolher: >-
+            {% set m = opcoes | select('match', alvo ~ ' · ') | list if alvo else [] %}
+            {{ m[0] if m | count > 0 else novo }}
+      - action: input_select.set_options
+        target:
+          entity_id: input_select.estoque_acessorios_item
+        data:
+          options: "{{ opcoes }}"
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.estoque_acessorios_item
+        data:
+          option: "{{ escolher }}"
+
+      - action: script.estoque_acessorios_carregar_campos
+
+  estoque_acessorios_salvar:
+    alias: Estoque de acessórios • Salvar
+    icon: mdi:content-save
+    mode: queued
+    max: 5
+    sequence:
+      - variables:
+          itens: "{{ state_attr('sensor.estoque_acessorios', 'itens') or {} }}"
+          sel: "{{ states('input_select.estoque_acessorios_item') }}"
+          codigo_atual: "{{ sel.split(' · ')[0] if ' · ' in sel else '' }}"
+          nome: "{{ states('input_text.estoque_acessorios_nome') | trim }}"
+
+          codigo: >-
+            {% if codigo_atual %}{{ codigo_atual }}{% else %}
+            {% set ns = namespace(m=0) %}
+            {% for c in itens.keys() %}{% set ns.m = [ns.m, c[3:] | int(0)] | max %}{% endfor %}
+            {{ 'ACS%02d' | format(ns.m + 1) }}{% endif %}
+          repetido: >-
+            {% set ns = namespace(r=false) %}
+            {% for c, x in itens.items() if c != codigo and (x.n | default('') | lower) == nome | lower %}{% set ns.r = true %}{% endfor %}
+            {{ ns.r }}
+          minimo: "{{ [states('input_number.estoque_acessorios_minimo') | float(0), 0] | max }}"
+          item:
+            n: "{{ nome }}"
+            u: "{{ states('input_text.estoque_acessorios_unidade') | trim or 'un' }}"
+            q: "{{ [states('input_number.estoque_acessorios_estoque') | float(0), 0] | max | round(2) }}"
+            a: "{{ minimo | round(2) }}"
+            v: "{{ [[states('input_number.estoque_acessorios_critico') | float(0), 0] | max, minimo] | min | round(2) }}"
+            c: "{{ [states('input_number.estoque_acessorios_custo') | float(0), 0] | max | round(2) }}"
+            f: "{{ states('input_text.estoque_acessorios_fornecedor') | trim }}"
+      - if:
+          - condition: template
+            value_template: "{{ nome == '' or repetido }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: estoque_acessorios
+              title: 🧩 Estoque de acessórios
+              message: >-
+                {{ 'Informe o nome do acessório antes de salvar.' if nome == ''
+                   else 'Já existe um acessório chamado "' ~ nome ~ '". Escolha-o na lista para editar.' }}
+          - stop: Nome vazio ou repetido
+      - event: estoque_acessorios_comando
+        event_data:
+          op: salvar
+          codigo: "{{ codigo }}"
+          item: "{{ item }}"
+          motivo: painel
+      - wait_template: >-
+          {{ (state_attr('sensor.estoque_acessorios', 'itens') or {}).get(codigo, {}).get('n') == nome }}
+        timeout: "00:00:05"
+        continue_on_timeout: true
+      - action: script.estoque_acessorios_atualizar_lista
+        data:
+          manter: "{{ codigo }}"
+
+  estoque_acessorios_remover:
+    alias: Estoque de acessórios • Remover
+    icon: mdi:delete
+    mode: queued
+    max: 5
+    sequence:
+      - variables:
+          sel: "{{ states('input_select.estoque_acessorios_item') }}"
+          codigo: "{{ sel.split(' · ')[0] if ' · ' in sel else '' }}"
+      - condition: template
+        value_template: "{{ codigo != '' }}"
+      - event: estoque_acessorios_comando
+        event_data:
+          op: remover
+          codigo: "{{ codigo }}"
+          motivo: painel
+      - wait_template: "{{ codigo not in (state_attr('sensor.estoque_acessorios', 'itens') or {}) }}"
+        timeout: "00:00:05"
+        continue_on_timeout: true
+      - action: script.estoque_acessorios_atualizar_lista
+        data:
+          manter: ""
+
+  estoque_acessorios_ajustar:
+    alias: Estoque de acessórios • Ajustar estoque
+    icon: mdi:swap-vertical
+    mode: queued
+    max: 20
+    fields:
+      codigo:
+        description: Código (ACS06) ou nome do acessório
+        example: ACS06
+        required: true
+        selector:
+          text:
+      quantidade:
+        description: Positivo = entrada, negativo = saída
+        example: -1
+        required: true
+        selector:
+          number:
+            min: -10000
+            max: 10000
+            step: 1
+            mode: box
+      motivo:
+        description: Texto livre (painel, venda MLB…, contagem)
+        example: painel
+        selector:
+          text:
+    sequence:
+      - condition: template
+        value_template: "{{ (quantidade | float(0)) != 0 and codigo | default('') | trim != '' }}"
+      - event: estoque_acessorios_comando
+        event_data:
+          op: ajustar
+          codigo: "{{ codigo | trim }}"
+          delta: "{{ quantidade | float(0) }}"
+          motivo: "{{ motivo | default('') }}"
+
+
+  estoque_acessorios_movimentar:
+    alias: Estoque de acessórios • Entrada/Saída pelo painel
+    icon: mdi:swap-vertical-bold
+    mode: queued
+    max: 5
+    fields:
+      sentido:
+        description: entrada ou saida
+        example: entrada
+    sequence:
+      - variables:
+          sel: "{{ states('input_select.estoque_acessorios_item') }}"
+          codigo: "{{ sel.split(' · ')[0] if ' · ' in sel else '' }}"
+          qtd: "{{ states('input_number.estoque_acessorios_movimento') | float(0) }}"
+      - condition: template
+        value_template: "{{ codigo != '' and qtd > 0 }}"
+      - action: script.estoque_acessorios_ajustar
+        data:
+          codigo: "{{ codigo }}"
+          quantidade: "{{ qtd if sentido | default('entrada') == 'entrada' else -qtd }}"
+          motivo: "{{ 'entrada' if sentido | default('entrada') == 'entrada' else 'saída' }} pelo painel"
+
+  estoque_acessorios_carregar_campos:
+    alias: Estoque de acessórios • Carregar campos
+    icon: mdi:form-select
+    mode: restart
+    sequence:
+      - variables:
+          sel: "{{ states('input_select.estoque_acessorios_item') }}"
+          codigo: "{{ sel.split(' · ')[0] if ' · ' in sel else '' }}"
+          x: >-
+            {{ (state_attr('sensor.estoque_acessorios', 'itens') or {}).get(codigo,
+               {'n': '', 'u': 'un', 'q': 0, 'a': 0, 'v': 0, 'c': 0, 'f': ''}) }}
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.estoque_acessorios_nome
+        data:
+          value: "{{ x.n | default('') }}"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.estoque_acessorios_unidade
+        data:
+          value: "{{ x.u | default('un') }}"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.estoque_acessorios_fornecedor
+        data:
+          value: "{{ x.f | default('') }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.estoque_acessorios_estoque
+        data:
+          value: "{{ x.q | default(0) | float(0) }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.estoque_acessorios_minimo
+        data:
+          value: "{{ x.a | default(0) | float(0) }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.estoque_acessorios_critico
+        data:
+          value: "{{ x.v | default(0) | float(0) }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.estoque_acessorios_custo
+        data:
+          value: "{{ x.c | default(0) | float(0) }}"
+
+template:
+
+  - triggers:
+      - trigger: event
+        event_type: estoque_acessorios_comando
+    sensor:
+      - name: Estoque acessorios
+        unique_id: ha205_estoque_acessorios_v1
+        icon: mdi:package-variant-closed
+        state: >-
+          {% from 'estoque_acessorios.jinja' import aplicar, faixa %}
+          {% set it = aplicar(this.attributes.get('itens', {}) | to_json, trigger.event.data | to_json) | from_json %}
+          {% set ns = namespace(n=0) %}
+          {% for c, x in it.items() if faixa(x) in ['amarelo', 'vermelho'] %}{% set ns.n = ns.n + 1 %}{% endfor %}
+          {{ ns.n }}
+        attributes:
+          itens: >-
+            {% from 'estoque_acessorios.jinja' import aplicar %}
+            {{ aplicar(this.attributes.get('itens', {}) | to_json, trigger.event.data | to_json) | from_json }}
+          ultimo: >-
+            {% from 'estoque_acessorios.jinja' import ultimo %}
+            {{ ultimo(this.attributes.get('itens', {}) | to_json, trigger.event.data | to_json, now().isoformat()) | from_json }}
+          atualizado: "{{ now().isoformat() }}"
+
+  - triggers:
+      - trigger: event
+        event_type: estoque_acessorios_consumo
+    sensor:
+      - name: Estoque acessorios consumo
+        unique_id: ha205_estoque_acessorios_consumo_v21
+        icon: mdi:chart-line
+        unit_of_measurement: dias
+        state: "{{ trigger.event.data.dias | int(0) }}"
+        attributes:
+          ac: "{{ trigger.event.data.ac if trigger.event.data.ac is mapping else {} }}"
+          inicio: "{{ trigger.event.data.inicio | default('') }}"
+          fim: "{{ trigger.event.data.fim | default('') }}"
+          dias_com_dado: "{{ trigger.event.data.dias_com_dado | int(0) }}"
+          sem_composicao: "{{ trigger.event.data.sem_composicao | default([]) }}"
+          atualizado: "{{ now().isoformat() }}"
+
+automation:
+
+  - id: estoque_acessorios_pedir_consumo
+    alias: Estoque de acessórios • Pedir consumo pelas vendas
+    mode: restart
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id: input_number.estoque_filamentos_prazo_entrega
+      - trigger: state
+        entity_id: input_text.mldes_ultima_execucao
+      - trigger: time
+        at: "04:45:00"
+    actions:
+      - delay:
+          seconds: "{{ 60 if trigger.platform == 'homeassistant' else 5 }}"
+      - event: estoque_pedir_consumo
+        event_data:
+          dias: "{{ [[states('input_number.estoque_filamentos_prazo_entrega') | int(10), 1] | max, 180] | min }}"
+
+  - id: estoque_acessorios_carga_inicial
+    alias: Estoque de acessórios • Carga inicial V1.0
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: input_boolean.estoque_acessorios_configurado
+        state: "off"
+    actions:
+      - delay: "00:00:20"
+      - condition: template
+        value_template: "{{ (state_attr('sensor.estoque_acessorios', 'itens') or {}) | count == 0 }}"
+      - event: estoque_acessorios_comando
+        event_data:
+          op: lote
+          motivo: carga inicial V1.0
+          itens:
+            ACS01: {n: Raspberry Pi 4 4GB, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+            ACS02: {n: Cartão microSD 64GB, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+            ACS03: {n: Fonte USB-C Raspberry Pi 4, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+            ACS04: {n: Adaptador Zigbee + Extensor USB, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+            ACS05: {n: Raspberry Pi 5 8GB, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+            ACS06: {n: Copo de alumínio 350 ml, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+            ACS07: {n: Botão pulsador 1NA 22 mm, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+            ACS08: {n: Ímã de neodímio, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+            ACS09: {n: Kit LED, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+            ACS10: {n: Esponja de maquiagem, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+            ACS11: {n: Batom, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+            ACS12: {n: Kit 2 Parafusos e Bucha, u: un, q: 0, a: 0, v: 0, c: 0, f: ""}
+      - wait_template: "{{ (state_attr('sensor.estoque_acessorios', 'itens') or {}) | count > 0 }}"
+        timeout: "00:00:10"
+        continue_on_timeout: false
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.estoque_acessorios_configurado
+
+  - id: estoque_acessorios_configuracao_v2
+    alias: Estoque de acessórios • Configuração V2.0
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: input_boolean.estoque_acessorios_configurado_v2
+        state: "off"
+    actions:
+      - action: input_boolean.turn_on
+        target:
+          entity_id:
+            - input_boolean.estoque_aviso_venda_operador_a
+            - input_boolean.estoque_aviso_venda_operador_b
+            - input_boolean.estoque_acessorios_baixa_agencia
+            - input_boolean.estoque_acessorios_configurado_v2
+
+  - id: estoque_acessorios_lista_carreteis
+    alias: Estoque de acessórios • Lista de carretéis (WhatsApp)
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: event
+        event_type: mlenvios_comando
+        event_data:
+          acao: carreteis
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.event.data.pessoa in ['operador_a', 'operador_b']
+             and trigger.event.data.grupos is iterable and trigger.event.data.grupos is not string
+             and trigger.event.data.grupos | count > 0 }}
+    actions:
+      - action: rest_command.estoque_filamentos_spoolman_login
+        response_variable: auth
+        continue_on_error: true
+      - variables:
+          token: >-
+            {{ auth.content.access_token
+               if auth is defined and auth.status | default(0) == 200
+                  and auth.content is mapping and auth.content.access_token is defined
+               else '' }}
+      - if:
+          - condition: template
+            value_template: "{{ token != '' }}"
+        then:
+          - action: rest_command.estoque_filamentos_spoolman_carreteis
+            data:
+              token: "{{ token }}"
+            response_variable: resp
+            continue_on_error: true
+      - variables:
+          ok: >-
+            {{ token != '' and resp is defined and resp.status | default(0) == 200
+               and resp.content is iterable and resp.content is not string and resp.content is not mapping }}
+          lista: >-
+            {% if ok %}
+              {% from 'estoque_filamentos.jinja' import classificar %}
+              {% set alvo = trigger.event.data.grupos | list %}
+              {% set ns = namespace(fg={}, l=[]) %}
+              {% for fil in resp.content | map(attribute='filament') | unique(attribute='id') %}
+                {% set ns.fg = dict(ns.fg, **{(fil.id | string): (classificar(fil) | from_json).g}) %}
+              {% endfor %}
+              {% for s in resp.content | rejectattr('archived') %}
+                {% set g = ns.fg[s.filament.id | string] %}
+                {% if g in alvo %}
+                  {% set usado = s.used_weight | float(0) %}
+                  {% set ini = (s.initial_weight if s.initial_weight is not none else s.filament.weight) | float(0) %}
+                  {% set rest = (s.remaining_weight | float(ini - usado)) if s.remaining_weight is not none else (ini - usado) %}
+                  {% if rest >= 5 %}
+                    {% set nome = ((s.filament.vendor.name ~ ' — ') if s.filament.vendor is defined and s.filament.vendor and s.filament.vendor.name else '') ~ s.filament.name %}
+                    {% set ns.l = ns.l + [{'id': s.id, 'g': g, 'n': nome, 'r': rest | round(0) | int, 'l': s.location or '', 'u': usado >= 1}] %}
+                  {% endif %}
+                {% endif %}
+              {% endfor %}
+              {{ ns.l }}
+            {% else %}{{ [] }}{% endif %}
+
+      - event: estoque_carreteis
+        event_data:
+          pessoa: "{{ trigger.event.data.pessoa }}"
+          grupos: "{{ trigger.event.data.grupos | list }}"
+          vozOrigem: "{{ trigger.event.data.vozOrigem | default({}) }}"
+          titulo: "{{ trigger.event.data.titulo | default('') }}"
+          carreteis: "{{ lista }}"
+          erro: >-
+            {{ '' if ok else ('Login no Spoolman falhou' if token == ''
+               else 'Leitura dos carretéis falhou (status ' ~ (resp.status | default('sem resposta') if resp is defined else 'sem resposta') ~ ')') }}
+
+  - id: estoque_acessorios_foto
+    alias: Estoque de acessórios • Foto para o Node-RED
+    mode: restart
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: estoque_pedir_snapshot
+      - trigger: state
+        entity_id: sensor.estoque_acessorios
+        attribute: itens
+      - trigger: state
+        entity_id: sensor.estoque_filamentos
+        attribute: grupos
+      - trigger: state
+        entity_id:
+          - input_boolean.estoque_aviso_venda_operador_a
+          - input_boolean.estoque_aviso_venda_operador_b
+          - input_boolean.estoque_acessorios_baixa_agencia
+    actions:
+      - delay:
+          seconds: "{{ 40 if trigger.platform == 'homeassistant' else 3 }}"
+      - event: estoque_snapshot
+        event_data:
+          at: "{{ now().isoformat() }}"
+          acessorios: >-
+            {% set ns = namespace(d={}) %}
+            {% for c, x in (state_attr('sensor.estoque_acessorios', 'itens') or {}).items() %}
+              {% set ns.d = dict(ns.d, **{c: {'n': x.n, 'u': x.u, 'q': x.q | float(0), 'a': x.a | float(0), 'v': x.v | float(0)}}) %}
+            {% endfor %}
+            {{ ns.d }}
+          filamentos: >-
+            {% set ns = namespace(d={}) %}
+            {% for x in state_attr('sensor.estoque_filamentos', 'grupos') or [] %}
+              {% set ns.d = dict(ns.d, **{x.g: [x.f, x.kg | float(0), x.ch | int(0), x.us | int(0)]}) %}
+            {% endfor %}
+            {{ ns.d }}
+          filamentos_ok: "{{ (state_attr('sensor.estoque_filamentos', 'grupos') or []) | count > 0 }}"
+          aviso_venda: >-
+            {{ (['operador_a'] if is_state('input_boolean.estoque_aviso_venda_operador_a', 'on') else [])
+               + (['operador_b'] if is_state('input_boolean.estoque_aviso_venda_operador_b', 'on') else []) }}
+          baixa: "{{ is_state('input_boolean.estoque_acessorios_baixa_agencia', 'on') }}"
+
+  - id: estoque_acessorios_lista
+    alias: Estoque de acessórios • Atualizar seletor
+    mode: queued
+    max: 5
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id: sensor.estoque_acessorios
+        attribute: itens
+    actions:
+      - delay: "00:00:01"
+      - action: script.estoque_acessorios_atualizar_lista
+
+  - id: estoque_acessorios_carregar
+    alias: Estoque de acessórios • Carregar campos
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: input_select.estoque_acessorios_item
+    actions:
+      - action: script.estoque_acessorios_carregar_campos
+
+  - id: estoque_acessorios_alerta
+    alias: Estoque de acessórios • Alerta por piora
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: state
+        entity_id: sensor.estoque_acessorios
+        attribute: itens
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.from_state is not none and trigger.to_state is not none
+             and trigger.from_state.state not in ['unknown', 'unavailable'] }}
+    actions:
+      - variables:
+          antes: "{{ trigger.from_state.attributes.get('itens', {}) }}"
+          depois: "{{ trigger.to_state.attributes.get('itens', {}) }}"
+          linhas: >-
+            {% from 'estoque_acessorios.jinja' import faixa, num %}
+            {% set peso = {'livre': 0, 'ok': 0, 'amarelo': 1, 'vermelho': 2} %}
+            {% set ns = namespace(v=[], a=[]) %}
+            {% for c, x in depois.items() if c in antes %}
+              {% set o = antes[c] %}
+              {% set fa = faixa(o) %}{% set fd = faixa(x) %}
+              {% if (o.a | float(0)) == (x.a | float(0)) and (o.v | float(0)) == (x.v | float(0))
+                    and peso[fd] > peso[fa] %}
+                {% set l = '* ' ~ x.n ~ ':\nAtual: ' ~ num(x.q) ~ ' ' ~ x.u ~ ' | Mínimo: '
+                           ~ num(x.v if fd == 'vermelho' else x.a) ~ ' ' ~ x.u %}
+                {% if fd == 'vermelho' %}{% set ns.v = ns.v + [l] %}{% else %}{% set ns.a = ns.a + [l] %}{% endif %}
+              {% endif %}
+            {% endfor %}
+            {{ {'v': ns.v, 'a': ns.a} }}
+      - condition: template
+        value_template: "{{ (linhas.v | count + linhas.a | count) > 0 }}"
+      - if:
+          - condition: template
+            value_template: "{{ states.script.estoque_filamentos_notificar is not none }}"
+        then:
+          - action: script.estoque_filamentos_notificar
+            continue_on_error: true
+            data:
+              titulo: 🧩 Alerta de Acessórios
+              vermelho: "{{ linhas.v }}"
+              amarelo: "{{ linhas.a }}"
+              pessoa: todos
+              push: true
+        else:
+          - action: persistent_notification.create
+            data:
+              notification_id: estoque_acessorios_alerta
+              title: 🧩 Alerta de Acessórios
+              message: "{{ (linhas.v + linhas.a) | join('\n\n') | replace('*', '') }}"
+

@@ -1,0 +1,1036 @@
+{
+  "versao": "0.2.0",
+  "solucoes": [
+    {
+      "id": "acesso-externo-mcp",
+      "titulo": "Conectar um assistente de IA ao Home Assistant por MCP e HTTPS",
+      "issue": 1,
+      "pasta": "solucoes/acesso-externo-mcp",
+      "tecnologias": [
+        "HTTPS",
+        "NGINX",
+        "Let's Encrypt",
+        "MCP"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Configure certificado e proxy para o endpoint do HA. No cliente MCP autorize o usuário e exponha apenas as entidades escolhidas. Confira descoberta e leitura após renovar a sessão.",
+      "criterio_de_aceite": "Conferir autenticação e consultar uma entidade de exemplo a partir do cliente remoto.",
+      "inventario": [],
+      "arquivos": []
+    },
+    {
+      "id": "alexa-filamentos",
+      "titulo": "Registrar a troca de carretel no Spoolman por voz com Alexa",
+      "issue": 2,
+      "pasta": "solucoes/alexa-filamentos",
+      "tecnologias": [
+        "Alexa Skills Kit",
+        "AWS Lambda",
+        "Spoolman",
+        "Home Assistant"
+      ],
+      "entrega": "componentes-e-referencia",
+      "funcionamento": "Modele a frase em português com slots para impressora, posição e carretel. O handler valida os números, chama o script de associação e devolve confirmação de voz. Confira o rolo no Spoolman após repetir a mesma solicitação.",
+      "criterio_de_aceite": "Reconhecer número do rolo, impressora e slot em português e confirmar a associação.",
+      "inventario": [
+        {
+          "arquivo": "alexa_filamentos_v1_0.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "rest_command",
+            "script"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": [
+        "alexa/modelo_ptBR_v1_0.json",
+        "alexa/gerar_modelo.py"
+      ]
+    },
+    {
+      "id": "antivibracao",
+      "titulo": "Evitar vibração entre impressoras Bambu A1 durante a preparação",
+      "issue": 3,
+      "pasta": "solucoes/antivibracao",
+      "tecnologias": [
+        "Bambu Lab",
+        "automações YAML",
+        "Lovelace"
+      ],
+      "entrega": "componentes-e-referencia",
+      "funcionamento": "Associe pares de impressoras da mesma bancada. Reserve o par durante a preparação na camada zero e registre quem foi pausado pela automação. Libere ao entrar na primeira camada, verificando se surgiu erro durante a pausa.",
+      "criterio_de_aceite": "Simular duas vizinhas iniciando juntas e comprovar que apenas a pausa causada pela automação permite retomada automática.",
+      "inventario": [
+        {
+          "arquivo": "antivibracao_card.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "cards"
+          ],
+          "cartoes": [],
+          "macros": [
+            "texto"
+          ]
+        },
+        {
+          "arquivo": "antivibracao.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_boolean",
+            "input_select",
+            "input_datetime",
+            "script",
+            "automation"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": [
+        "dashboards/antivibracao_card.yaml",
+        "packages/antivibracao.yaml"
+      ]
+    },
+    {
+      "id": "controles-impressoras",
+      "titulo": "Pausar, continuar e diagnosticar falhas em impressoras 3D",
+      "issue": 4,
+      "pasta": "solucoes/controles-impressoras",
+      "tecnologias": [
+        "Bambu Lab",
+        "Moonraker",
+        "scripts YAML"
+      ],
+      "entrega": "componentes-e-referencia",
+      "funcionamento": "Converta os estados e os diagnósticos HMS ou Moonraker em um texto por máquina. Separe os scripts de pausa, continuação e cancelamento por integração. Confira as entidades e o estado da máquina antes de comandá-la.",
+      "criterio_de_aceite": "Mapear ações por fabricante e distinguir pausa manual, falta de filamento e erro.",
+      "inventario": [
+        {
+          "arquivo": "impressoras_3d_alertas_controles.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "template",
+            "script",
+            "rest_command"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": [
+        "packages/impressoras_3d_alertas_controles.yaml"
+      ]
+    },
+    {
+      "id": "diagnostico-raspberry",
+      "titulo": "Acompanhar disco, memória e histórico do Home Assistant no Raspberry Pi",
+      "issue": 5,
+      "pasta": "solucoes/diagnostico-raspberry",
+      "tecnologias": [
+        "System Monitor",
+        "Recorder",
+        "Lovelace"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Habilite os sensores de disco, memória e processador. Compare a tendência de armazenamento com a frequência de gravação das entidades. Avalie exclusões do Recorder sem eliminar as fontes dos relatórios.",
+      "criterio_de_aceite": "Exibir espaço livre e evolução do armazenamento e explicar como revisar o Recorder.",
+      "inventario": [
+        {
+          "arquivo": "configuration.yaml",
+          "tipo": "configuration.yaml",
+          "dominios": [
+            "default_config",
+            "homeassistant",
+            "frontend",
+            "recorder"
+          ],
+          "cartoes": [],
+          "macros": []
+        },
+        {
+          "arquivo": "dashboard_diagnostico_raspberry.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "views"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": []
+    },
+    {
+      "id": "emails-exchange",
+      "titulo": "Conferir comprovantes de postagem do Mercado Livre recebidos no Exchange",
+      "issue": 6,
+      "pasta": "solucoes/emails-exchange",
+      "tecnologias": [
+        "Microsoft Exchange",
+        "Node-RED",
+        "Home Assistant"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Leia o comprovante de postagem e extraia os identificadores de pacotes. Cruze-os com a relação prevista para a agência. Separe coincidências, faltantes e dados exclusivos do e-mail e teste com comprovante repetido.",
+      "criterio_de_aceite": "Usar um e-mail fictício para comparar os pacotes previstos com os recebidos pela agência.",
+      "inventario": [
+        {
+          "arquivo": "card_exchange_conferencia.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "entities"
+          ],
+          "cartoes": [],
+          "macros": []
+        },
+        {
+          "arquivo": "exchange_conferencia.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_boolean",
+            "input_button",
+            "automation"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "topologia": "topologia.json",
+      "arquivos": [
+        "topologia.json"
+      ]
+    },
+    {
+      "id": "energia",
+      "titulo": "Coordenar pausa e retomada de impressoras após queda de energia",
+      "issue": 7,
+      "pasta": "solucoes/energia",
+      "tecnologias": [
+        "Home Assistant",
+        "sensores de energia",
+        "scripts de impressora"
+      ],
+      "entrega": "componentes-e-referencia",
+      "funcionamento": "Detecte a mudança de fornecimento e registre quais máquinas estavam trabalhando. Controle as fases de pausa e recuperação e escalone a retomada. Exercite a sequência com sensores e serviços simulados.",
+      "criterio_de_aceite": "Demonstrar a sequência com entidades simuladas e verificar se a retomada respeita o estado anterior.",
+      "inventario": [
+        {
+          "arquivo": "energia_gestao.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_boolean",
+            "input_select",
+            "input_datetime",
+            "script",
+            "automation"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": [
+        "packages/energia_gestao.yaml"
+      ]
+    },
+    {
+      "id": "estoque-acessorios",
+      "titulo": "Controlar estoque de acessórios e componentes da impressão 3D",
+      "issue": 8,
+      "pasta": "solucoes/estoque-acessorios",
+      "tecnologias": [
+        "Home Assistant",
+        "Jinja",
+        "Lovelace"
+      ],
+      "entrega": "componentes-e-referencia",
+      "funcionamento": "Cadastre componentes comprados e sua unidade. Relacione cada produto à quantidade de componentes consumida e registre entradas e baixas. Confira o saldo após produzir duas unidades da mesma composição.",
+      "criterio_de_aceite": "Registrar uma entrada e uma baixa fictícias e conferir o saldo no painel.",
+      "inventario": [
+        {
+          "arquivo": "estoque_acessorios.jinja",
+          "tipo": "custom_templates",
+          "dominios": [],
+          "cartoes": [],
+          "macros": [
+            "num",
+            "faixa",
+            "resolver",
+            "aplicar",
+            "ultimo"
+          ]
+        },
+        {
+          "arquivo": "view_estoque_acessorios.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "cards"
+          ],
+          "cartoes": [],
+          "macros": []
+        },
+        {
+          "arquivo": "estoque_acessorios.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_boolean",
+            "input_select",
+            "input_text",
+            "input_number",
+            "script",
+            "template",
+            "automation"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": [
+        "custom_templates/estoque_acessorios.jinja",
+        "dashboards/view_estoque_acessorios.yaml",
+        "packages/estoque_acessorios.yaml"
+      ]
+    },
+    {
+      "id": "estoque-filamentos",
+      "titulo": "Prever a reposição de filamentos por consumo, cor e prazo de entrega",
+      "issue": 9,
+      "pasta": "solucoes/estoque-filamentos",
+      "tecnologias": [
+        "Spoolman",
+        "Jinja",
+        "Lovelace"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Agrupe rolos equivalentes por produto, variação e cor. Estime consumo durante o prazo de entrega usando uma janela de mesmo tamanho. Compare saldo atual, previsão na entrega e mínimos do grupo.",
+      "criterio_de_aceite": "Agrupar rolos equivalentes e demonstrar como o prazo altera a recomendação de compra.",
+      "inventario": [
+        {
+          "arquivo": "estoque_filamentos.jinja",
+          "tipo": "custom_templates",
+          "dominios": [],
+          "cartoes": [],
+          "macros": [
+            "normalizar",
+            "cor_hex",
+            "cores_nome",
+            "classificar",
+            "calcular"
+          ]
+        },
+        {
+          "arquivo": "estoque_filamentos_compras.jinja",
+          "tipo": "custom_templates",
+          "dominios": [],
+          "cartoes": [],
+          "macros": [
+            "preparar",
+            "transito",
+            "abertos",
+            "pagina",
+            "projetar",
+            "rolos",
+            "linha_comprar",
+            "bloco_coberto",
+            "rodape_pedidos",
+            "mensagem",
+            "mensagem_compacta"
+          ]
+        },
+        {
+          "arquivo": "view_estoque.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "cards"
+          ],
+          "cartoes": [
+            "fold-entity-row"
+          ],
+          "macros": [
+            "bola"
+          ]
+        },
+        {
+          "arquivo": "view_estoque_filamentos.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "cards"
+          ],
+          "cartoes": [
+            "fold-entity-row"
+          ],
+          "macros": [
+            "bola"
+          ]
+        },
+        {
+          "arquivo": "estoque_filamentos.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_boolean",
+            "input_number",
+            "input_select",
+            "input_datetime",
+            "input_button",
+            "rest_command",
+            "script",
+            "template",
+            "automation"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": []
+    },
+    {
+      "id": "filamentos-bambu",
+      "titulo": "Associar rolos Spoolman aos slots AMS da Bambu Lab e contabilizar consumo",
+      "issue": 10,
+      "pasta": "solucoes/filamentos-bambu",
+      "tecnologias": [
+        "Spoolman",
+        "Bambu Lab",
+        "AMS",
+        "Jinja",
+        "Bambu Studio"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Associe cada bandeja a um carretel, sincronize material e cor e vincule o consumo do trabalho ao rolo usado. Os perfis de fatiamento complementam o mapeamento. Teste troca de slot e trabalho com dois materiais.",
+      "criterio_de_aceite": "Mapear os slots e comprovar a atualização do rolo correto com uma impressão de exemplo.",
+      "inventario": [
+        {
+          "arquivo": "filamentos_bambu.jinja",
+          "tipo": "custom_templates",
+          "dominios": [],
+          "cartoes": [],
+          "macros": [
+            "filamento_estado",
+            "filamento_icone",
+            "filamento_atributos",
+            "_indice_ativo",
+            "filamento_ativo_estado",
+            "filamento_ativo_icone",
+            "filamento_ativo_atributos"
+          ]
+        },
+        {
+          "arquivo": "filamentos_bambu_perfis.jinja",
+          "tipo": "custom_templates",
+          "dominios": [],
+          "cartoes": [],
+          "macros": [
+            "familia_studio",
+            "perfil_studio"
+          ]
+        },
+        {
+          "arquivo": "filamentos_bambu_consumo.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_number",
+            "input_datetime",
+            "input_boolean",
+            "template",
+            "automation",
+            "input_text",
+            "rest_command"
+          ],
+          "cartoes": [],
+          "macros": []
+        },
+        {
+          "arquivo": "filamentos_bambu_sincronizacao.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "automation",
+            "input_text",
+            "script"
+          ],
+          "cartoes": [],
+          "macros": []
+        },
+        {
+          "arquivo": "filamentos_spoolman_temperaturas.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "rest_command",
+            "script"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": []
+    },
+    {
+      "id": "filamentos-snapmaker-u1",
+      "titulo": "Sincronizar carretéis e consumo da Snapmaker U1 com o Spoolman",
+      "issue": 11,
+      "pasta": "solucoes/filamentos-snapmaker-u1",
+      "tecnologias": [
+        "Spoolman",
+        "Snapmaker U1",
+        "Moonraker"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Associe as quatro ferramentas aos rolos. Confirme o índice da ferramenta antes de escrever material e cor. Para testar, altere só o quarto slot e verifique que as outras associações foram preservadas.",
+      "criterio_de_aceite": "Verificar a associação dos quatro slots e a baixa no rolo usado.",
+      "inventario": [
+        {
+          "arquivo": "filamentos_snapmaker.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_text",
+            "input_number",
+            "input_datetime",
+            "input_boolean",
+            "template",
+            "automation",
+            "rest_command",
+            "script"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": []
+    },
+    {
+      "id": "financeiro-3d",
+      "titulo": "Gerenciar pedidos de impressão 3D pelo WhatsApp e Trello",
+      "issue": 12,
+      "pasta": "solucoes/financeiro-3d",
+      "tecnologias": [
+        "Node-RED",
+        "WhatsApp",
+        "Trello",
+        "OpenAI"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Interprete a mensagem em ação, número de pedido e valores. Persista o pedido e vincule o cartão pelo identificador. Trate pagamento e produção como estados independentes. Confira custo e divisão do lucro usando uma venda fictícia.",
+      "criterio_de_aceite": "Criar pedido fictício, alterar preço pelo número, acompanhar produção e conferir repasse.",
+      "inventario": [
+        {
+          "arquivo": "financeiro_3d.yaml",
+          "tipo": "packages",
+          "dominios": [],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "topologia": "topologia.json",
+      "arquivos": [
+        "topologia.json"
+      ]
+    },
+    {
+      "id": "imp05-miniatura",
+      "titulo": "Mostrar a miniatura do arquivo em impressão na Snapmaker U1",
+      "issue": 13,
+      "pasta": "impressao-3d/miniatura-moonraker",
+      "tecnologias": [
+        "Snapmaker U1",
+        "Moonraker",
+        "REST",
+        "Lovelace"
+      ],
+      "entrega": "implementacao",
+      "funcionamento": "Use o nome relativo do G-code para consultar metadados. Leia as miniaturas exportadas pelo fatiador e componha o caminho da imagem respeitando subpastas.",
+      "criterio_de_aceite": "Abrir um trabalho com miniatura e verificar também o comportamento quando ela está ausente.",
+      "inventario": [
+        {
+          "arquivo": "imp05_miniatura.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "sensor"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": [
+        "package.yaml",
+        "cartao.yaml"
+      ]
+    },
+    {
+      "id": "impressora-d400",
+      "titulo": "Imprimir etiquetas PDF por Bluetooth na D400 com Home Assistant",
+      "issue": 14,
+      "pasta": "solucoes/impressora-d400",
+      "tecnologias": [
+        "D400",
+        "Bluetooth",
+        "Python",
+        "add-on Home Assistant",
+        "PDF"
+      ],
+      "entrega": "implementacao",
+      "funcionamento": "Receba a etiqueta PDF, converta para a largura da mídia e envie à impressora Bluetooth. Valide escala, contraste e leitura do código com uma etiqueta fictícia.",
+      "criterio_de_aceite": "Enviar uma etiqueta fictícia e confirmar orientação, dimensões e legibilidade.",
+      "inventario": [],
+      "arquivos": [
+        "addon/impressora_d400/Dockerfile",
+        "addon/impressora_d400/app/etiqueta.py",
+        "addon/impressora_d400/app/impressora.py",
+        "addon/impressora_d400/app/servidor.py",
+        "addon/impressora_d400/build.yaml",
+        "addon/impressora_d400/config.yaml"
+      ]
+    },
+    {
+      "id": "mercadolivre-desempenho",
+      "titulo": "Acompanhar o desempenho dos anúncios do Mercado Livre no Home Assistant",
+      "issue": 15,
+      "pasta": "solucoes/mercadolivre-desempenho",
+      "tecnologias": [
+        "API Mercado Livre",
+        "Node-RED",
+        "Home Assistant"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Colete métricas por anúncio, preserve o período da consulta e publique o resultado em sensores. Compare duas coletas e verifique o tratamento de anúncio sem dados.",
+      "criterio_de_aceite": "Coletar indicadores de um anúncio de exemplo e conferir a atualização dos sensores.",
+      "inventario": [
+        {
+          "arquivo": "mercadolivre_desempenho.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_boolean",
+            "input_button",
+            "input_text",
+            "automation"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "topologia": "topologia.json",
+      "arquivos": [
+        "topologia.json"
+      ]
+    },
+    {
+      "id": "mercadolivre-envios",
+      "titulo": "Organizar produção, etiquetas e prazos de despacho do Mercado Livre",
+      "issue": 16,
+      "pasta": "solucoes/mercadolivre-envios",
+      "tecnologias": [
+        "API Mercado Livre",
+        "Node-RED",
+        "PDF",
+        "WhatsApp"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Consulte pedidos por conta, agrupe por prazo de despacho e prepare listas de produção e etiquetas. Trate remessas com mais de um item como um pacote. Confira datas relativas e viradas de dia.",
+      "criterio_de_aceite": "Classificar vendas fictícias por data de envio e identificar uma pendência de despacho.",
+      "inventario": [
+        {
+          "arquivo": "mercadolivre_envios.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_boolean",
+            "input_datetime",
+            "input_select",
+            "input_number",
+            "input_text",
+            "input_button",
+            "automation"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "topologia": "topologia.json",
+      "arquivos": [
+        "topologia.json"
+      ]
+    },
+    {
+      "id": "mercadolivre-mensagens",
+      "titulo": "Acompanhar perguntas e mensagens de compradores pelo WhatsApp",
+      "issue": 17,
+      "pasta": "solucoes/mercadolivre-mensagens",
+      "tecnologias": [
+        "Mercado Livre",
+        "Node-RED",
+        "WhatsApp",
+        "OpenAI"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Associe cada pergunta ou conversa à conta e ao pedido. Direcione avisos conforme as assinaturas por pessoa e conta. Trate conversas bloqueadas e evite reenviar a confirmação ao próprio respondente.",
+      "criterio_de_aceite": "Encaminhar uma pergunta fictícia, registrar a resposta e conferir os destinatários.",
+      "inventario": [
+        {
+          "arquivo": "mercadolivre_mensagens_card.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "cards"
+          ],
+          "cartoes": [
+            "fold-entity-row"
+          ],
+          "macros": []
+        },
+        {
+          "arquivo": "ha_voz.yaml",
+          "tipo": "packages",
+          "dominios": [],
+          "cartoes": [],
+          "macros": []
+        },
+        {
+          "arquivo": "mercadolivre_mensagens.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_boolean",
+            "input_button",
+            "input_text",
+            "automation"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "topologia": "topologia.json",
+      "arquivos": [
+        "topologia.json"
+      ]
+    },
+    {
+      "id": "notificacoes-3d",
+      "titulo": "Escolher quais alertas de impressão 3D cada celular recebe",
+      "issue": 18,
+      "pasta": "solucoes/notificacoes-3d",
+      "tecnologias": [
+        "Home Assistant Companion",
+        "notificações móveis",
+        "YAML"
+      ],
+      "entrega": "componentes-e-referencia",
+      "funcionamento": "Cadastre preferências por destinatário e categoria. Ao receber o evento da impressora, determine os celulares elegíveis e encaminhe o aviso. Teste duas preferências opostas para o mesmo evento.",
+      "criterio_de_aceite": "Ativar um tipo de aviso para um destinatário e confirmar que a preferência é respeitada.",
+      "inventario": [
+        {
+          "arquivo": "notificacoes_3d.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_boolean",
+            "input_text",
+            "script",
+            "automation"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": [
+        "packages/notificacoes_3d.yaml"
+      ]
+    },
+    {
+      "id": "ofertas-3d",
+      "titulo": "Filtrar ofertas de filamento no WhatsApp pela lista de compras",
+      "issue": 19,
+      "pasta": "solucoes/ofertas-3d",
+      "tecnologias": [
+        "WhatsApp",
+        "Node-RED",
+        "Home Assistant",
+        "estoque"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Leia ofertas e extraia material, cor, quantidade e preço. Normalize o custo e cruze com a necessidade de reposição e tolerância de preço. Teste uma oferta abaixo do teto que não corresponda ao material procurado.",
+      "criterio_de_aceite": "Comparar uma oferta fictícia com material, cor, preço máximo e necessidade de reposição.",
+      "inventario": [
+        {
+          "arquivo": "ofertas3d.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_number",
+            "input_boolean",
+            "automation"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "topologia": "topologia.json",
+      "arquivos": [
+        "topologia.json"
+      ]
+    },
+    {
+      "id": "painel-impressoras-3d",
+      "titulo": "Dashboard Lovelace para acompanhar impressoras Bambu Lab e Snapmaker U1",
+      "issue": 20,
+      "pasta": "impressao-3d/painel",
+      "tecnologias": [
+        "Bambu Lab",
+        "Moonraker",
+        "Lovelace"
+      ],
+      "entrega": "implementacao",
+      "funcionamento": "Normalize o estado de impressão e reúna progresso, arquivo e temperaturas por equipamento. Confira as dependências de cada cartão antes de duplicar a view.",
+      "criterio_de_aceite": "Entregar o painel com os packages, cartões e mapa de entidades que ele consome.",
+      "inventario": [
+        {
+          "arquivo": "dashboard_impressoras_3d.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "views"
+          ],
+          "cartoes": [
+            "grid-layout",
+            "layout-card",
+            "stack-in-card",
+            "template-entity-row",
+            "fold-entity-row"
+          ],
+          "macros": [
+            "f",
+            "texto",
+            "bola"
+          ]
+        },
+        {
+          "arquivo": "view_central_3d.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "sections"
+          ],
+          "cartoes": [
+            "fold-entity-row",
+            "template-entity-row"
+          ],
+          "macros": [
+            "f",
+            "texto"
+          ]
+        },
+        {
+          "arquivo": "view_central_ml.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "sections"
+          ],
+          "cartoes": [
+            "fold-entity-row",
+            "template-entity-row"
+          ],
+          "macros": []
+        }
+      ],
+      "arquivos": [
+        "package.yaml",
+        "lovelace.yaml"
+      ]
+    },
+    {
+      "id": "widget-android",
+      "titulo": "Widget Android para ver progresso, pausas e erros das impressoras 3D",
+      "issue": 21,
+      "pasta": "impressao-3d/widget-android",
+      "tecnologias": [
+        "Home Assistant Companion",
+        "Android",
+        "Jinja"
+      ],
+      "entrega": "implementacao",
+      "funcionamento": "Renderize o estado resumido no widget e inclua o motivo quando houver falha. Teste pausa manual e falta de filamento na ferramenta ativa.",
+      "criterio_de_aceite": "Exibir a diferença entre pausa comum, filamento esgotado e falha em espaço compacto.",
+      "inventario": [
+        {
+          "arquivo": "dashboard_impressoras_3d.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "views"
+          ],
+          "cartoes": [
+            "grid-layout",
+            "layout-card",
+            "stack-in-card",
+            "template-entity-row",
+            "fold-entity-row"
+          ],
+          "macros": [
+            "f",
+            "texto",
+            "bola"
+          ]
+        },
+        {
+          "arquivo": "view_central_3d.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "sections"
+          ],
+          "cartoes": [
+            "fold-entity-row",
+            "template-entity-row"
+          ],
+          "macros": [
+            "f",
+            "texto"
+          ]
+        },
+        {
+          "arquivo": "view_central_ml.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "sections"
+          ],
+          "cartoes": [
+            "fold-entity-row",
+            "template-entity-row"
+          ],
+          "macros": []
+        }
+      ],
+      "arquivos": [
+        "widget.jinja"
+      ]
+    },
+    {
+      "id": "relatorios-3d",
+      "titulo": "Medir ocupação e produtividade das impressoras 3D nas últimas 24 horas",
+      "issue": 22,
+      "pasta": "impressao-3d/relatorios",
+      "tecnologias": [
+        "Recorder",
+        "history_stats",
+        "ApexCharts Card",
+        "History Explorer Card"
+      ],
+      "entrega": "implementacao",
+      "funcionamento": "Acumule tempo por estado e impressora, excluindo intervalos sem dados do denominador. Compare a ocupação ponderada da frota com os tempos individuais.",
+      "criterio_de_aceite": "Comparar horas produzindo, ociosidade e ocorrências por equipamento e na frota.",
+      "inventario": [
+        {
+          "arquivo": "dashboard_relatorios_3d.yaml",
+          "tipo": "dashboards",
+          "dominios": [
+            "views"
+          ],
+          "cartoes": [
+            "history-explorer-card",
+            "apexcharts-card"
+          ],
+          "macros": [
+            "tempo"
+          ]
+        },
+        {
+          "arquivo": "relatorios.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "input_select",
+            "template",
+            "sensor",
+            "input_number"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": [
+        "packages/relatorios.yaml",
+        "dashboards/dashboard_relatorios_3d.yaml"
+      ]
+    },
+    {
+      "id": "spoolman-addon",
+      "titulo": "Organizar uma biblioteca de filamentos com Spoolman no Home Assistant",
+      "issue": 23,
+      "pasta": "solucoes/spoolman-addon",
+      "tecnologias": [
+        "Spoolman NG",
+        "add-on Home Assistant"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Cadastre fabricante e filamento antes do rolo. Registre o peso disponível, localize o ID e confira a consulta desse rolo pela integração de consumo.",
+      "criterio_de_aceite": "Cadastrar fabricante, material e rolo fictícios e consultar o saldo.",
+      "inventario": [],
+      "arquivos": []
+    },
+    {
+      "id": "whatsapp-espelho",
+      "titulo": "Responder pelo WhatsApp pessoal a mensagens de um número comercial",
+      "issue": 24,
+      "pasta": "solucoes/whatsapp-espelho",
+      "tecnologias": [
+        "WhatsApp Gateway",
+        "Node-RED"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Mantenha a associação entre conversa comercial e mensagem encaminhada ao atendente. Resolva a resposta citada, identifique o autor e evite espelhar mensagens geradas pelo próprio fluxo.",
+      "criterio_de_aceite": "Associar uma resposta à conversa de origem e impedir encaminhamentos duplicados.",
+      "inventario": [],
+      "topologia": "topologia.json",
+      "arquivos": [
+        "topologia.json"
+      ]
+    },
+    {
+      "id": "whatsapp-gateway",
+      "titulo": "Conectar o WhatsApp ao Home Assistant para enviar e receber avisos",
+      "issue": 25,
+      "pasta": "solucoes/whatsapp-gateway",
+      "tecnologias": [
+        "WhatsApp Gateway",
+        "add-on Home Assistant"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "Configure a sessão e selecione a conta ao enviar ou tratar um evento. Separe mensagens recebidas e enviadas e teste com destinatário autorizado antes de integrar outros módulos.",
+      "criterio_de_aceite": "Enviar uma mensagem fictícia e verificar que o evento de retorno chega ao Home Assistant.",
+      "inventario": [],
+      "arquivos": []
+    },
+    {
+      "id": "central-suporte-ha",
+      "titulo": "Monitorar uma instalação remota de Home Assistant via Tailscale",
+      "issue": 26,
+      "pasta": "solucoes/central-suporte-ha",
+      "tecnologias": [
+        "Tailscale",
+        "REST",
+        "Home Assistant"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "A instalação de suporte consulta a API da instalação atendida via rede privada. Mapeie indicadores de disponibilidade e recursos. Simule perda de conexão e confira o estado indisponível. Módulo histórico removido da instalação pessoal.",
+      "criterio_de_aceite": "Consultar indicadores de uma instalação de demonstração mediante autenticação e exibir disponibilidade. Referência histórica de suporte remoto.",
+      "inventario": [
+        {
+          "arquivo": "suporte_vmware.yaml",
+          "tipo": "packages",
+          "dominios": [
+            "rest",
+            "rest_command",
+            "script"
+          ],
+          "cartoes": [],
+          "macros": []
+        }
+      ],
+      "arquivos": []
+    },
+    {
+      "id": "mercadolivre-atendimento",
+      "titulo": "Organizar o atendimento de uma venda do Mercado Livre",
+      "issue": 27,
+      "pasta": "solucoes/mercadolivre-atendimento",
+      "tecnologias": [
+        "Mercado Livre",
+        "Node-RED",
+        "pós-venda",
+        "NF-e"
+      ],
+      "entrega": "referencia-tecnica",
+      "funcionamento": "O fluxo de envios contém as etapas de atendimento após confirmação da venda. Identifique elegibilidade da mensagem, emissão fiscal e disponibilidade de etiqueta. Valide com respostas simuladas para evitar emissão ou envio real.",
+      "criterio_de_aceite": "Consultar as informações da venda e acompanhar o atendimento vinculado ao pedido.",
+      "inventario": [],
+      "arquivos": []
+    }
+  ]
+}

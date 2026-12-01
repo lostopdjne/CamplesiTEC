@@ -1,0 +1,1639 @@
+
+
+input_boolean:
+  notificacoes_3d_configuradas:
+    name: Notificações 3D • Configuração inicial concluída
+    icon: mdi:check
+  notificacoes_3d_operador_a:
+    name: Notificações 3D • operador_a • Habilitar
+    icon: mdi:bell
+  notificacoes_3d_conclusao_operador_a:
+    name: Impressão concluída • operador_a
+    icon: mdi:bell-outline
+  notificacoes_3d_inicio_operador_a:
+    name: Impressão iniciada • operador_a
+    icon: mdi:bell-outline
+  notificacoes_3d_pausa_operador_a:
+    name: Impressão pausada • operador_a
+    icon: mdi:bell-outline
+  notificacoes_3d_retomada_operador_a:
+    name: Impressão retomada • operador_a
+    icon: mdi:bell-outline
+  notificacoes_3d_falha_operador_a:
+    name: Impressão falhou ou foi cancelada • operador_a
+    icon: mdi:bell-outline
+  notificacoes_3d_erro_operador_a:
+    name: Erros e avisos da impressora • operador_a
+    icon: mdi:bell-outline
+  notificacoes_3d_conexao_operador_a:
+    name: Perda e retorno de comunicação • operador_a
+    icon: mdi:bell-outline
+  notificacoes_3d_energia_operador_a:
+    name: 'Energia: avisos e consulta de retomada • operador_a'
+    icon: mdi:bell-outline
+  notificacoes_3d_antivibracao_operador_a:
+    name: 'Antivibração: comando sem confirmação • operador_a'
+    icon: mdi:bell-outline
+  notificacoes_3d_spoolman_operador_a:
+    name: 'Spoolman: débito sem confirmação • operador_a'
+    icon: mdi:bell-outline
+  notificacoes_3d_sincronizacao_operador_a:
+    name: 'Filamento: falha ao escrever na Bambu • operador_a'
+    icon: mdi:bell-outline
+  notificacoes_3d_operador_b:
+    name: Notificações 3D • operador_b • Habilitar
+    icon: mdi:bell
+  notificacoes_3d_conclusao_operador_b:
+    name: Impressão concluída • operador_b
+    icon: mdi:bell-outline
+  notificacoes_3d_inicio_operador_b:
+    name: Impressão iniciada • operador_b
+    icon: mdi:bell-outline
+  notificacoes_3d_pausa_operador_b:
+    name: Impressão pausada • operador_b
+    icon: mdi:bell-outline
+  notificacoes_3d_retomada_operador_b:
+    name: Impressão retomada • operador_b
+    icon: mdi:bell-outline
+  notificacoes_3d_falha_operador_b:
+    name: Impressão falhou ou foi cancelada • operador_b
+    icon: mdi:bell-outline
+  notificacoes_3d_erro_operador_b:
+    name: Erros e avisos da impressora • operador_b
+    icon: mdi:bell-outline
+  notificacoes_3d_conexao_operador_b:
+    name: Perda e retorno de comunicação • operador_b
+    icon: mdi:bell-outline
+  notificacoes_3d_energia_operador_b:
+    name: 'Energia: avisos e consulta de retomada • operador_b'
+    icon: mdi:bell-outline
+  notificacoes_3d_antivibracao_operador_b:
+    name: 'Antivibração: comando sem confirmação • operador_b'
+    icon: mdi:bell-outline
+  notificacoes_3d_spoolman_operador_b:
+    name: 'Spoolman: débito sem confirmação • operador_b'
+    icon: mdi:bell-outline
+  notificacoes_3d_sincronizacao_operador_b:
+    name: 'Filamento: falha ao escrever na Bambu • operador_b'
+    icon: mdi:bell-outline
+  notificacoes_3d_imp01_offline:
+    name: Imp01 • Perda de comunicação registrada
+    initial: false
+  notificacoes_3d_imp02_offline:
+    name: Imp02 • Perda de comunicação registrada
+    initial: false
+  notificacoes_3d_imp03_offline:
+    name: Imp03 • Perda de comunicação registrada
+    initial: false
+  notificacoes_3d_imp04_offline:
+    name: Imp04 • Perda de comunicação registrada
+    initial: false
+  notificacoes_3d_imp05_offline:
+    name: U1 • Perda de comunicação registrada
+    initial: false
+input_text:
+  imp01_alerta_token:
+    name: Imp01 • Alerta • token
+    max: 255
+    initial: ''
+  imp01_alerta_ultimo:
+    name: Imp01 • Alerta • ultimo
+    max: 255
+    initial: ''
+  imp02_alerta_token:
+    name: Imp02 • Alerta • token
+    max: 255
+    initial: ''
+  imp02_alerta_ultimo:
+    name: Imp02 • Alerta • ultimo
+    max: 255
+    initial: ''
+  imp03_alerta_token:
+    name: Imp03 • Alerta • token
+    max: 255
+    initial: ''
+  imp03_alerta_ultimo:
+    name: Imp03 • Alerta • ultimo
+    max: 255
+    initial: ''
+  imp04_alerta_token:
+    name: Imp04 • Alerta • token
+    max: 255
+    initial: ''
+  imp04_alerta_ultimo:
+    name: Imp04 • Alerta • ultimo
+    max: 255
+    initial: ''
+  imp05_alerta_token:
+    name: Imp05 • Alerta • token
+    max: 255
+    initial: ''
+  imp05_alerta_ultimo:
+    name: Imp05 • Alerta • ultimo
+    max: 255
+    initial: ''
+script:
+  notificacoes_3d_enviar:
+    alias: Notificações 3D • Enviar conforme preferências
+    mode: parallel
+    max: 50
+    fields:
+      categoria:
+        description: Categoria do aviso
+        required: true
+      titulo:
+        description: Título
+        required: true
+      mensagem:
+        description: Mensagem
+        required: true
+      destinatario:
+        description: ambos, operador_a ou operador_b
+        required: false
+      dados:
+        description: Dados adicionais do Companion App
+        required: false
+    sequence:
+    - variables:
+        categoria_local: '{{ categoria | default('''') }}'
+        destino_local: '{{ destinatario | default(''ambos'') }}'
+        dados_local: '{{ dados | default({}) }}'
+    - condition: template
+      value_template: '{{ categoria_local in [''conclusao'', ''inicio'', ''pausa'', ''retomada'', ''falha'', ''erro'',
+        ''conexao'', ''energia'', ''antivibracao'', ''spoolman'', ''sincronizacao''] and destino_local in [''ambos'',''operador_a'',''operador_b'']
+        and dados_local is mapping }}'
+    - variables:
+        payload: '{{ dict(dados_local, tag=''ha205_'' ~ dados_local.get(''tag'', categoria_local), group=''ha205_impressoras_3d'',
+          priority=''high'') }}'
+    - if:
+      - condition: template
+        value_template: '{{ destino_local in [''ambos'',''operador_a''] and is_state(''input_boolean.notificacoes_3d_operador_a'',''on'')
+          and is_state(''input_boolean.notificacoes_3d_'' ~ categoria_local ~ ''_operador_a'',''on'') }}'
+      then:
+      - action: notify.mobile_app_operador_5
+        continue_on_error: true
+        data:
+          title: '{{ titulo }}'
+          message: '{{ mensagem }}'
+          data: '{{ payload }}'
+    - if:
+      - condition: template
+        value_template: '{{ destino_local in [''ambos'',''operador_b''] and is_state(''input_boolean.notificacoes_3d_operador_b'',''on'')
+          and is_state(''input_boolean.notificacoes_3d_'' ~ categoria_local ~ ''_operador_b'',''on'') }}'
+      then:
+      - action: notify.mobile_app_operador_6
+        continue_on_error: true
+        data:
+          title: '{{ titulo }}'
+          message: '{{ mensagem }}'
+          data: '{{ payload }}'
+  notificacoes_3d_testar_operador_a:
+    alias: Notificações 3D • Testar operador_a
+    mode: single
+    sequence:
+    - action: notify.mobile_app_operador_5
+      data:
+        title: 🔔 Teste — HA205
+        message: operador_a, este teste ignora os interruptores e não controla impressoras.
+        data:
+          priority: high
+          ttl: 0
+          tag: ha205_teste_operador_a
+          group: ha205_impressoras_3d
+  notificacoes_3d_testar_operador_b:
+    alias: Notificações 3D • Testar operador_b
+    mode: single
+    sequence:
+    - action: notify.mobile_app_operador_6
+      data:
+        title: 🔔 Teste — HA205
+        message: operador_b, este teste ignora os interruptores e não controla impressoras.
+        data:
+          priority: high
+          ttl: 0
+          tag: ha205_teste_operador_b
+          group: ha205_impressoras_3d
+automation:
+- id: notificacoes_3d_inicializar_v1
+  alias: Notificações 3D • Aplicar preferências iniciais uma vez
+  mode: single
+  triggers:
+  - trigger: homeassistant
+    event: start
+  conditions:
+  - condition: state
+    entity_id: input_boolean.notificacoes_3d_configuradas
+    state: 'off'
+  actions:
+  - action: input_boolean.turn_on
+    target:
+      entity_id:
+      - input_boolean.notificacoes_3d_operador_a
+      - input_boolean.notificacoes_3d_operador_b
+      - input_boolean.notificacoes_3d_conclusao_operador_a
+      - input_boolean.notificacoes_3d_erro_operador_a
+      - input_boolean.notificacoes_3d_energia_operador_a
+      - input_boolean.notificacoes_3d_antivibracao_operador_a
+      - input_boolean.notificacoes_3d_spoolman_operador_a
+      - input_boolean.notificacoes_3d_sincronizacao_operador_a
+      - input_boolean.notificacoes_3d_conclusao_operador_b
+      - input_boolean.notificacoes_3d_erro_operador_b
+      - input_boolean.notificacoes_3d_energia_operador_b
+      - input_boolean.notificacoes_3d_antivibracao_operador_b
+      - input_boolean.notificacoes_3d_spoolman_operador_b
+      - input_boolean.notificacoes_3d_sincronizacao_operador_b
+  - action: input_boolean.turn_on
+    target:
+      entity_id: input_boolean.notificacoes_3d_configuradas
+- id: imp01_notificar_erro_v1
+  alias: Imp01 • Notificar erro nos celulares
+  mode: restart
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors
+    - binary_sensor.imp01_a1_dispositivo_exemplo_1_print_error
+    id: diagnostico
+  - trigger: state
+    entity_id: sensor.imp01_a1_dispositivo_exemplo_1_print_status
+    to: null
+    id: pausa
+  actions:
+  - delay: 00:00:02
+  - if:
+    - condition: template
+      value_template: '{{ not state_attr(''sensor.imp01_erro_descricao'',''ativo'') }}'
+    then:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.imp01_alerta_token
+      data:
+        value: ''
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.imp01_alerta_ultimo
+      data:
+        value: ''
+    - stop: Sem erro ativo.
+  - variables:
+      assinatura: '{{ ((state_attr(''sensor.imp01_erro_descricao'',''descricao'') or '''')[:160]) ~ ''|'' ~ (states[''sensor.imp01_a1_dispositivo_exemplo_1_print_status''].last_changed.isoformat()
+        if states(''sensor.imp01_a1_dispositivo_exemplo_1_print_status'') in [''pause'',''paused''] else ''ativa'') }}'
+      chave: '{{ ''IMP_RESUME_1_'' ~ states[''sensor.imp01_a1_dispositivo_exemplo_1_print_status''].last_changed.isoformat()
+        }}'
+  - condition: template
+    value_template: '{{ states(''input_text.imp01_alerta_ultimo'') != assinatura }}'
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp01_alerta_token
+    data:
+      value: '{{ chave }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: ⚠️ Imp01 — Atenção
+      mensagem: '{{ state_attr(''sensor.imp01_erro_descricao'',''descricao'') }}'
+      destinatario: operador_b
+      dados:
+        tag: imp01_erro
+        group: impressoras_3d
+        ttl: 0
+        priority: high
+        actions: '{{ [{''action'': chave, ''title'': ''Reconhecer e continuar impressão'', ''authenticationRequired'':
+          true}] if states(''sensor.imp01_a1_dispositivo_exemplo_1_print_status'') in [''pause'',''paused''] else [] }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: ⚠️ Imp01 — Atenção
+      mensagem: '{{ state_attr(''sensor.imp01_erro_descricao'',''descricao'') }}'
+      destinatario: operador_a
+      dados:
+        tag: imp01_erro
+        group: impressoras_3d
+        ttl: 0
+        priority: high
+        actions: '{{ [{''action'': chave, ''title'': ''Reconhecer e continuar impressão'', ''authenticationRequired'':
+          true}] if states(''sensor.imp01_a1_dispositivo_exemplo_1_print_status'') in [''pause'',''paused''] else [] }}'
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp01_alerta_ultimo
+    data:
+      value: '{{ assinatura }}'
+  conditions:
+  - condition: template
+    value_template: "{% if trigger is not defined or trigger.platform != 'state' or trigger.from_state is none or\
+      \ trigger.to_state is none %}\n  {{ false }}\n{% elif trigger.from_state.state in ['unknown','unavailable']\
+      \ or trigger.to_state.state in ['unknown','unavailable'] %}\n  {{ false }}\n{% elif trigger.id == 'pausa'\
+      \ %}\n  {{ trigger.to_state.state in ['pause','paused'] and trigger.from_state.state not in ['pause','paused']\
+      \ }}\n{% else %}\n  {% set ns = namespace(old=[], new=[]) %}\n  {% for k,v in trigger.from_state.attributes\
+      \ | dictsort %}\n    {% if k.endswith('-Error') or k in ['error','message','error_message','description']\
+      \ %}\n      {% set ns.old = ns.old + [(k,v)] %}\n    {% endif %}\n  {% endfor %}\n  {% for k,v in trigger.to_state.attributes\
+      \ | dictsort %}\n    {% if k.endswith('-Error') or k in ['error','message','error_message','description']\
+      \ %}\n      {% set ns.new = ns.new + [(k,v)] %}\n    {% endif %}\n  {% endfor %}\n  {{ trigger.from_state.state\
+      \ != trigger.to_state.state or ns.old != ns.new }}\n{% endif %}"
+  trace:
+    stored_traces: 20
+- id: imp01_retomar_notify_v1
+  alias: Imp01 • Reconhecer e continuar pelo celular
+  mode: single
+  triggers:
+  - trigger: event
+    event_type: mobile_app_notification_action
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.event.data.get(''action'','''') == states(''input_text.imp01_alerta_token'') and
+      states(''input_text.imp01_alerta_token'') != '''' }}'
+  - condition: template
+    value_template: '{{ states(''sensor.imp01_a1_dispositivo_exemplo_1_print_status'') in [''pause'',''paused''] }}'
+  - condition: template
+    value_template: '{{ trigger.event.data.get(''action'','''') == ''IMP_RESUME_1_'' ~ states[''sensor.imp01_a1_dispositivo_exemplo_1_print_status''].last_changed.isoformat()
+      }}'
+  actions:
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp01_alerta_token
+    data:
+      value: ''
+  - action: script.imp01_painel_resume
+  - wait_template: '{{ states(''sensor.imp01_a1_dispositivo_exemplo_1_print_status'') in [''running'',''printing''] }}'
+    timeout: 00:00:20
+    continue_on_timeout: true
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: Imp01 — Retomada
+      mensagem: '{{ ''Impressão retomada e confirmada.'' if wait.completed else ''Comando enviado, mas a retomada
+        não foi confirmada. Confira a impressora antes de tentar novamente.'' }}'
+      destinatario: operador_b
+      dados:
+        tag: imp01_erro
+        actions: []
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: Imp01 — Retomada
+      mensagem: '{{ ''Impressão retomada e confirmada.'' if wait.completed else ''Comando enviado, mas a retomada
+        não foi confirmada. Confira a impressora antes de tentar novamente.'' }}'
+      destinatario: operador_a
+      dados:
+        tag: imp01_erro
+        actions: []
+  trace:
+    stored_traces: 20
+- id: imp02_notificar_erro_v1
+  alias: Imp02 • Notificar erro nos celulares
+  mode: restart
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors
+    - binary_sensor.imp02_a1_dispositivo_exemplo_2_print_error
+    id: diagnostico
+  - trigger: state
+    entity_id: sensor.imp02_a1_dispositivo_exemplo_2_print_status
+    to: null
+    id: pausa
+  actions:
+  - delay: 00:00:02
+  - if:
+    - condition: template
+      value_template: '{{ not state_attr(''sensor.imp02_erro_descricao'',''ativo'') }}'
+    then:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.imp02_alerta_token
+      data:
+        value: ''
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.imp02_alerta_ultimo
+      data:
+        value: ''
+    - stop: Sem erro ativo.
+  - variables:
+      assinatura: '{{ ((state_attr(''sensor.imp02_erro_descricao'',''descricao'') or '''')[:160]) ~ ''|'' ~ (states[''sensor.imp02_a1_dispositivo_exemplo_2_print_status''].last_changed.isoformat()
+        if states(''sensor.imp02_a1_dispositivo_exemplo_2_print_status'') in [''pause'',''paused''] else ''ativa'') }}'
+      chave: '{{ ''IMP_RESUME_2_'' ~ states[''sensor.imp02_a1_dispositivo_exemplo_2_print_status''].last_changed.isoformat()
+        }}'
+  - condition: template
+    value_template: '{{ states(''input_text.imp02_alerta_ultimo'') != assinatura }}'
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp02_alerta_token
+    data:
+      value: '{{ chave }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: ⚠️ Imp02 — Atenção
+      mensagem: '{{ state_attr(''sensor.imp02_erro_descricao'',''descricao'') }}'
+      destinatario: operador_b
+      dados:
+        tag: imp02_erro
+        group: impressoras_3d
+        ttl: 0
+        priority: high
+        actions: '{{ [{''action'': chave, ''title'': ''Reconhecer e continuar impressão'', ''authenticationRequired'':
+          true}] if states(''sensor.imp02_a1_dispositivo_exemplo_2_print_status'') in [''pause'',''paused''] else [] }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: ⚠️ Imp02 — Atenção
+      mensagem: '{{ state_attr(''sensor.imp02_erro_descricao'',''descricao'') }}'
+      destinatario: operador_a
+      dados:
+        tag: imp02_erro
+        group: impressoras_3d
+        ttl: 0
+        priority: high
+        actions: '{{ [{''action'': chave, ''title'': ''Reconhecer e continuar impressão'', ''authenticationRequired'':
+          true}] if states(''sensor.imp02_a1_dispositivo_exemplo_2_print_status'') in [''pause'',''paused''] else [] }}'
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp02_alerta_ultimo
+    data:
+      value: '{{ assinatura }}'
+  conditions:
+  - condition: template
+    value_template: "{% if trigger is not defined or trigger.platform != 'state' or trigger.from_state is none or\
+      \ trigger.to_state is none %}\n  {{ false }}\n{% elif trigger.from_state.state in ['unknown','unavailable']\
+      \ or trigger.to_state.state in ['unknown','unavailable'] %}\n  {{ false }}\n{% elif trigger.id == 'pausa'\
+      \ %}\n  {{ trigger.to_state.state in ['pause','paused'] and trigger.from_state.state not in ['pause','paused']\
+      \ }}\n{% else %}\n  {% set ns = namespace(old=[], new=[]) %}\n  {% for k,v in trigger.from_state.attributes\
+      \ | dictsort %}\n    {% if k.endswith('-Error') or k in ['error','message','error_message','description']\
+      \ %}\n      {% set ns.old = ns.old + [(k,v)] %}\n    {% endif %}\n  {% endfor %}\n  {% for k,v in trigger.to_state.attributes\
+      \ | dictsort %}\n    {% if k.endswith('-Error') or k in ['error','message','error_message','description']\
+      \ %}\n      {% set ns.new = ns.new + [(k,v)] %}\n    {% endif %}\n  {% endfor %}\n  {{ trigger.from_state.state\
+      \ != trigger.to_state.state or ns.old != ns.new }}\n{% endif %}"
+  trace:
+    stored_traces: 20
+- id: imp02_retomar_notify_v1
+  alias: Imp02 • Reconhecer e continuar pelo celular
+  mode: single
+  triggers:
+  - trigger: event
+    event_type: mobile_app_notification_action
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.event.data.get(''action'','''') == states(''input_text.imp02_alerta_token'') and
+      states(''input_text.imp02_alerta_token'') != '''' }}'
+  - condition: template
+    value_template: '{{ states(''sensor.imp02_a1_dispositivo_exemplo_2_print_status'') in [''pause'',''paused''] }}'
+  - condition: template
+    value_template: '{{ trigger.event.data.get(''action'','''') == ''IMP_RESUME_2_'' ~ states[''sensor.imp02_a1_dispositivo_exemplo_2_print_status''].last_changed.isoformat()
+      }}'
+  actions:
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp02_alerta_token
+    data:
+      value: ''
+  - action: script.imp02_painel_resume
+  - wait_template: '{{ states(''sensor.imp02_a1_dispositivo_exemplo_2_print_status'') in [''running'',''printing''] }}'
+    timeout: 00:00:20
+    continue_on_timeout: true
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: Imp02 — Retomada
+      mensagem: '{{ ''Impressão retomada e confirmada.'' if wait.completed else ''Comando enviado, mas a retomada
+        não foi confirmada. Confira a impressora antes de tentar novamente.'' }}'
+      destinatario: operador_b
+      dados:
+        tag: imp02_erro
+        actions: []
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: Imp02 — Retomada
+      mensagem: '{{ ''Impressão retomada e confirmada.'' if wait.completed else ''Comando enviado, mas a retomada
+        não foi confirmada. Confira a impressora antes de tentar novamente.'' }}'
+      destinatario: operador_a
+      dados:
+        tag: imp02_erro
+        actions: []
+  trace:
+    stored_traces: 20
+- id: imp03_notificar_erro_v1
+  alias: Imp03 • Notificar erro nos celulares
+  mode: restart
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors
+    - binary_sensor.imp03_a1_dispositivo_exemplo_3_print_error
+    id: diagnostico
+  - trigger: state
+    entity_id: sensor.imp03_a1_dispositivo_exemplo_3_print_status
+    to: null
+    id: pausa
+  actions:
+  - delay: 00:00:02
+  - if:
+    - condition: template
+      value_template: '{{ not state_attr(''sensor.imp03_erro_descricao'',''ativo'') }}'
+    then:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.imp03_alerta_token
+      data:
+        value: ''
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.imp03_alerta_ultimo
+      data:
+        value: ''
+    - stop: Sem erro ativo.
+  - variables:
+      assinatura: '{{ ((state_attr(''sensor.imp03_erro_descricao'',''descricao'') or '''')[:160]) ~ ''|'' ~ (states[''sensor.imp03_a1_dispositivo_exemplo_3_print_status''].last_changed.isoformat()
+        if states(''sensor.imp03_a1_dispositivo_exemplo_3_print_status'') in [''pause'',''paused''] else ''ativa'') }}'
+      chave: '{{ ''IMP_RESUME_3_'' ~ states[''sensor.imp03_a1_dispositivo_exemplo_3_print_status''].last_changed.isoformat()
+        }}'
+  - condition: template
+    value_template: '{{ states(''input_text.imp03_alerta_ultimo'') != assinatura }}'
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp03_alerta_token
+    data:
+      value: '{{ chave }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: ⚠️ Imp03 — Atenção
+      mensagem: '{{ state_attr(''sensor.imp03_erro_descricao'',''descricao'') }}'
+      destinatario: operador_b
+      dados:
+        tag: imp03_erro
+        group: impressoras_3d
+        ttl: 0
+        priority: high
+        actions: '{{ [{''action'': chave, ''title'': ''Reconhecer e continuar impressão'', ''authenticationRequired'':
+          true}] if states(''sensor.imp03_a1_dispositivo_exemplo_3_print_status'') in [''pause'',''paused''] else [] }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: ⚠️ Imp03 — Atenção
+      mensagem: '{{ state_attr(''sensor.imp03_erro_descricao'',''descricao'') }}'
+      destinatario: operador_a
+      dados:
+        tag: imp03_erro
+        group: impressoras_3d
+        ttl: 0
+        priority: high
+        actions: '{{ [{''action'': chave, ''title'': ''Reconhecer e continuar impressão'', ''authenticationRequired'':
+          true}] if states(''sensor.imp03_a1_dispositivo_exemplo_3_print_status'') in [''pause'',''paused''] else [] }}'
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp03_alerta_ultimo
+    data:
+      value: '{{ assinatura }}'
+  conditions:
+  - condition: template
+    value_template: "{% if trigger is not defined or trigger.platform != 'state' or trigger.from_state is none or\
+      \ trigger.to_state is none %}\n  {{ false }}\n{% elif trigger.from_state.state in ['unknown','unavailable']\
+      \ or trigger.to_state.state in ['unknown','unavailable'] %}\n  {{ false }}\n{% elif trigger.id == 'pausa'\
+      \ %}\n  {{ trigger.to_state.state in ['pause','paused'] and trigger.from_state.state not in ['pause','paused']\
+      \ }}\n{% else %}\n  {% set ns = namespace(old=[], new=[]) %}\n  {% for k,v in trigger.from_state.attributes\
+      \ | dictsort %}\n    {% if k.endswith('-Error') or k in ['error','message','error_message','description']\
+      \ %}\n      {% set ns.old = ns.old + [(k,v)] %}\n    {% endif %}\n  {% endfor %}\n  {% for k,v in trigger.to_state.attributes\
+      \ | dictsort %}\n    {% if k.endswith('-Error') or k in ['error','message','error_message','description']\
+      \ %}\n      {% set ns.new = ns.new + [(k,v)] %}\n    {% endif %}\n  {% endfor %}\n  {{ trigger.from_state.state\
+      \ != trigger.to_state.state or ns.old != ns.new }}\n{% endif %}"
+  trace:
+    stored_traces: 20
+- id: imp03_retomar_notify_v1
+  alias: Imp03 • Reconhecer e continuar pelo celular
+  mode: single
+  triggers:
+  - trigger: event
+    event_type: mobile_app_notification_action
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.event.data.get(''action'','''') == states(''input_text.imp03_alerta_token'') and
+      states(''input_text.imp03_alerta_token'') != '''' }}'
+  - condition: template
+    value_template: '{{ states(''sensor.imp03_a1_dispositivo_exemplo_3_print_status'') in [''pause'',''paused''] }}'
+  - condition: template
+    value_template: '{{ trigger.event.data.get(''action'','''') == ''IMP_RESUME_3_'' ~ states[''sensor.imp03_a1_dispositivo_exemplo_3_print_status''].last_changed.isoformat()
+      }}'
+  actions:
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp03_alerta_token
+    data:
+      value: ''
+  - action: script.imp03_painel_resume
+  - wait_template: '{{ states(''sensor.imp03_a1_dispositivo_exemplo_3_print_status'') in [''running'',''printing''] }}'
+    timeout: 00:00:20
+    continue_on_timeout: true
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: Imp03 — Retomada
+      mensagem: '{{ ''Impressão retomada e confirmada.'' if wait.completed else ''Comando enviado, mas a retomada
+        não foi confirmada. Confira a impressora antes de tentar novamente.'' }}'
+      destinatario: operador_b
+      dados:
+        tag: imp03_erro
+        actions: []
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: Imp03 — Retomada
+      mensagem: '{{ ''Impressão retomada e confirmada.'' if wait.completed else ''Comando enviado, mas a retomada
+        não foi confirmada. Confira a impressora antes de tentar novamente.'' }}'
+      destinatario: operador_a
+      dados:
+        tag: imp03_erro
+        actions: []
+  trace:
+    stored_traces: 20
+- id: imp04_notificar_erro_v1
+  alias: Imp04 • Notificar erro nos celulares
+  mode: restart
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.imp04_a1_dispositivo_exemplo_4_hms_errors
+    - binary_sensor.imp04_a1_dispositivo_exemplo_4_print_error
+    id: diagnostico
+  - trigger: state
+    entity_id: sensor.imp04_a1_dispositivo_exemplo_4_print_status
+    to: null
+    id: pausa
+  actions:
+  - delay: 00:00:02
+  - if:
+    - condition: template
+      value_template: '{{ not state_attr(''sensor.imp04_erro_descricao'',''ativo'') }}'
+    then:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.imp04_alerta_token
+      data:
+        value: ''
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.imp04_alerta_ultimo
+      data:
+        value: ''
+    - stop: Sem erro ativo.
+  - variables:
+      assinatura: '{{ ((state_attr(''sensor.imp04_erro_descricao'',''descricao'') or '''')[:160]) ~ ''|'' ~ (states[''sensor.imp04_a1_dispositivo_exemplo_4_print_status''].last_changed.isoformat()
+        if states(''sensor.imp04_a1_dispositivo_exemplo_4_print_status'') in [''pause'',''paused''] else ''ativa'') }}'
+      chave: '{{ ''IMP_RESUME_4_'' ~ states[''sensor.imp04_a1_dispositivo_exemplo_4_print_status''].last_changed.isoformat()
+        }}'
+  - condition: template
+    value_template: '{{ states(''input_text.imp04_alerta_ultimo'') != assinatura }}'
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp04_alerta_token
+    data:
+      value: '{{ chave }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: ⚠️ Imp04 — Atenção
+      mensagem: '{{ state_attr(''sensor.imp04_erro_descricao'',''descricao'') }}'
+      destinatario: operador_b
+      dados:
+        tag: imp04_erro
+        group: impressoras_3d
+        ttl: 0
+        priority: high
+        actions: '{{ [{''action'': chave, ''title'': ''Reconhecer e continuar impressão'', ''authenticationRequired'':
+          true}] if states(''sensor.imp04_a1_dispositivo_exemplo_4_print_status'') in [''pause'',''paused''] else [] }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: ⚠️ Imp04 — Atenção
+      mensagem: '{{ state_attr(''sensor.imp04_erro_descricao'',''descricao'') }}'
+      destinatario: operador_a
+      dados:
+        tag: imp04_erro
+        group: impressoras_3d
+        ttl: 0
+        priority: high
+        actions: '{{ [{''action'': chave, ''title'': ''Reconhecer e continuar impressão'', ''authenticationRequired'':
+          true}] if states(''sensor.imp04_a1_dispositivo_exemplo_4_print_status'') in [''pause'',''paused''] else [] }}'
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp04_alerta_ultimo
+    data:
+      value: '{{ assinatura }}'
+  conditions:
+  - condition: template
+    value_template: "{% if trigger is not defined or trigger.platform != 'state' or trigger.from_state is none or\
+      \ trigger.to_state is none %}\n  {{ false }}\n{% elif trigger.from_state.state in ['unknown','unavailable']\
+      \ or trigger.to_state.state in ['unknown','unavailable'] %}\n  {{ false }}\n{% elif trigger.id == 'pausa'\
+      \ %}\n  {{ trigger.to_state.state in ['pause','paused'] and trigger.from_state.state not in ['pause','paused']\
+      \ }}\n{% else %}\n  {% set ns = namespace(old=[], new=[]) %}\n  {% for k,v in trigger.from_state.attributes\
+      \ | dictsort %}\n    {% if k.endswith('-Error') or k in ['error','message','error_message','description']\
+      \ %}\n      {% set ns.old = ns.old + [(k,v)] %}\n    {% endif %}\n  {% endfor %}\n  {% for k,v in trigger.to_state.attributes\
+      \ | dictsort %}\n    {% if k.endswith('-Error') or k in ['error','message','error_message','description']\
+      \ %}\n      {% set ns.new = ns.new + [(k,v)] %}\n    {% endif %}\n  {% endfor %}\n  {{ trigger.from_state.state\
+      \ != trigger.to_state.state or ns.old != ns.new }}\n{% endif %}"
+  trace:
+    stored_traces: 20
+- id: imp04_retomar_notify_v1
+  alias: Imp04 • Reconhecer e continuar pelo celular
+  mode: single
+  triggers:
+  - trigger: event
+    event_type: mobile_app_notification_action
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.event.data.get(''action'','''') == states(''input_text.imp04_alerta_token'') and
+      states(''input_text.imp04_alerta_token'') != '''' }}'
+  - condition: template
+    value_template: '{{ states(''sensor.imp04_a1_dispositivo_exemplo_4_print_status'') in [''pause'',''paused''] }}'
+  - condition: template
+    value_template: '{{ trigger.event.data.get(''action'','''') == ''IMP_RESUME_4_'' ~ states[''sensor.imp04_a1_dispositivo_exemplo_4_print_status''].last_changed.isoformat()
+      }}'
+  actions:
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp04_alerta_token
+    data:
+      value: ''
+  - action: script.imp04_painel_resume
+  - wait_template: '{{ states(''sensor.imp04_a1_dispositivo_exemplo_4_print_status'') in [''running'',''printing''] }}'
+    timeout: 00:00:20
+    continue_on_timeout: true
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: Imp04 — Retomada
+      mensagem: '{{ ''Impressão retomada e confirmada.'' if wait.completed else ''Comando enviado, mas a retomada
+        não foi confirmada. Confira a impressora antes de tentar novamente.'' }}'
+      destinatario: operador_b
+      dados:
+        tag: imp04_erro
+        actions: []
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: Imp04 — Retomada
+      mensagem: '{{ ''Impressão retomada e confirmada.'' if wait.completed else ''Comando enviado, mas a retomada
+        não foi confirmada. Confira a impressora antes de tentar novamente.'' }}'
+      destinatario: operador_a
+      dados:
+        tag: imp04_erro
+        actions: []
+  trace:
+    stored_traces: 20
+- id: imp05_notificar_erro_v1
+  alias: Imp05 • Notificar erro nos celulares
+  mode: restart
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.imp05_error
+    id: diagnostico
+  - trigger: state
+    entity_id: sensor.imp05_print_state
+    to: null
+    id: pausa
+  actions:
+  - delay: 00:00:02
+  - if:
+    - condition: template
+      value_template: '{{ not state_attr(''sensor.imp05_erro_descricao'',''ativo'') }}'
+    then:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.imp05_alerta_token
+      data:
+        value: ''
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.imp05_alerta_ultimo
+      data:
+        value: ''
+    - stop: Sem erro ativo.
+  - variables:
+      assinatura: '{{ ((state_attr(''sensor.imp05_erro_descricao'',''descricao'') or '''')[:160]) ~ ''|'' ~ (states[''sensor.imp05_print_state''].last_changed.isoformat()
+        if states(''sensor.imp05_print_state'') in [''pause'',''paused''] else ''ativa'') }}'
+      chave: '{{ ''IMP_RESUME_5_'' ~ states[''sensor.imp05_print_state''].last_changed.isoformat() }}'
+  - condition: template
+    value_template: '{{ states(''input_text.imp05_alerta_ultimo'') != assinatura }}'
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp05_alerta_token
+    data:
+      value: '{{ chave }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: ⚠️ Imp05 — Atenção
+      mensagem: '{{ state_attr(''sensor.imp05_erro_descricao'',''descricao'') }}'
+      destinatario: operador_b
+      dados:
+        tag: imp05_erro
+        group: impressoras_3d
+        ttl: 0
+        priority: high
+        actions: '{{ [{''action'': chave, ''title'': ''Reconhecer e continuar impressão'', ''authenticationRequired'':
+          true}] if states(''sensor.imp05_print_state'') in [''pause'',''paused''] else [] }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: ⚠️ Imp05 — Atenção
+      mensagem: '{{ state_attr(''sensor.imp05_erro_descricao'',''descricao'') }}'
+      destinatario: operador_a
+      dados:
+        tag: imp05_erro
+        group: impressoras_3d
+        ttl: 0
+        priority: high
+        actions: '{{ [{''action'': chave, ''title'': ''Reconhecer e continuar impressão'', ''authenticationRequired'':
+          true}] if states(''sensor.imp05_print_state'') in [''pause'',''paused''] else [] }}'
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp05_alerta_ultimo
+    data:
+      value: '{{ assinatura }}'
+  conditions:
+  - condition: template
+    value_template: "{% if trigger is not defined or trigger.platform != 'state' or trigger.from_state is none or\
+      \ trigger.to_state is none %}\n  {{ false }}\n{% elif trigger.from_state.state in ['unknown','unavailable']\
+      \ or trigger.to_state.state in ['unknown','unavailable'] %}\n  {{ false }}\n{% elif trigger.id == 'pausa'\
+      \ %}\n  {{ (trigger.to_state.state in ['pause','paused'] and trigger.from_state.state not in ['pause','paused'])\
+      \ or (trigger.to_state.state == 'error' and trigger.from_state.state != 'error') }}\n{% else %}\n  {% set\
+      \ ns = namespace(old=[], new=[]) %}\n  {% for k,v in trigger.from_state.attributes | dictsort %}\n    {% if\
+      \ k.endswith('-Error') or k in ['error','message','error_message','description'] %}\n      {% set ns.old =\
+      \ ns.old + [(k,v)] %}\n    {% endif %}\n  {% endfor %}\n  {% for k,v in trigger.to_state.attributes | dictsort\
+      \ %}\n    {% if k.endswith('-Error') or k in ['error','message','error_message','description'] %}\n      {%\
+      \ set ns.new = ns.new + [(k,v)] %}\n    {% endif %}\n  {% endfor %}\n  {{ trigger.from_state.state != trigger.to_state.state\
+      \ or ns.old != ns.new }}\n{% endif %}"
+  trace:
+    stored_traces: 20
+- id: imp05_retomar_notify_v1
+  alias: Imp05 • Reconhecer e continuar pelo celular
+  mode: single
+  triggers:
+  - trigger: event
+    event_type: mobile_app_notification_action
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.event.data.get(''action'','''') == states(''input_text.imp05_alerta_token'') and
+      states(''input_text.imp05_alerta_token'') != '''' }}'
+  - condition: template
+    value_template: '{{ states(''sensor.imp05_print_state'') in [''pause'',''paused''] }}'
+  - condition: template
+    value_template: '{{ trigger.event.data.get(''action'','''') == ''IMP_RESUME_5_'' ~ states[''sensor.imp05_print_state''].last_changed.isoformat()
+      }}'
+  actions:
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.imp05_alerta_token
+    data:
+      value: ''
+  - action: script.imp05_painel_resume
+  - wait_template: '{{ states(''sensor.imp05_print_state'') in [''running'',''printing''] }}'
+    timeout: 00:00:20
+    continue_on_timeout: true
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: Imp05 — Retomada
+      mensagem: '{{ ''Impressão retomada e confirmada.'' if wait.completed else ''Comando enviado, mas a retomada
+        não foi confirmada. Confira a impressora antes de tentar novamente.'' }}'
+      destinatario: operador_b
+      dados:
+        tag: imp05_erro
+        actions: []
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: erro
+      titulo: Imp05 — Retomada
+      mensagem: '{{ ''Impressão retomada e confirmada.'' if wait.completed else ''Comando enviado, mas a retomada
+        não foi confirmada. Confira a impressora antes de tentar novamente.'' }}'
+      destinatario: operador_a
+      dados:
+        tag: imp05_erro
+        actions: []
+  trace:
+    stored_traces: 20
+- id: notificacoes_3d_imp01_estado_v1
+  alias: Notificações 3D • Imp01 • Mudanças da impressão
+  mode: queued
+  max: 10
+  trace:
+    stored_traces: 20
+  triggers:
+  - trigger: state
+    entity_id: sensor.imp01_a1_dispositivo_exemplo_1_print_status
+    to: null
+  conditions:
+  - condition: template
+    value_template: '{{ trigger is defined and trigger.from_state is not none and trigger.to_state is not none and
+      trigger.from_state.state in [''prepare'', ''preparing'', ''slicing'', ''running'', ''printing'', ''pause'',
+      ''paused'', ''finish'', ''finished'', ''complete'', ''completed'', ''success'', ''idle'', ''standby'', ''ready'',
+      ''stop'', ''stopped'', ''failed'', ''error'', ''cancelled'', ''canceled''] and trigger.to_state.state in [''prepare'',
+      ''preparing'', ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+      ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+      ''cancelled'', ''canceled''] }}'
+  actions:
+  - variables:
+      tipo: '{%- set antes = trigger.from_state.state -%}
+
+        {%- set novo = trigger.to_state.state -%}
+
+        {%- set ativos = [''running'',''printing'',''pause'',''paused'',''prepare'',''preparing'',''slicing''] -%}
+
+        {%- set finais = [''finish'',''finished'',''complete'',''completed'',''success''] -%}
+
+        {%- if novo in finais and antes in ativos -%}conclusao
+
+        {%- elif novo in [''failed'',''error'',''cancelled'',''canceled''] and antes in ativos -%}falha
+
+        {%- elif novo in [''pause'',''paused''] and antes in [''running'',''printing'',''prepare'',''preparing'',''slicing'']
+        -%}pausa
+
+        {%- elif novo in [''running'',''printing''] and antes in [''pause'',''paused''] -%}retomada
+
+        {%- elif novo in [''running'',''printing''] and antes in [''prepare'',''preparing'',''slicing'',''idle'',''standby'',''ready'',''finish'',''finished'',''complete'',''completed'',''success'',''stop'',''stopped'']
+        -%}inicio
+
+        {%- else -%}ignorar{%- endif -%}'
+      titulos: &id001
+        conclusao: ✅ Impressão concluída
+        inicio: 🖨️ Impressão iniciada
+        pausa: ⏸️ Impressão pausada
+        retomada: ▶️ Impressão retomada
+        falha: ⚠️ Impressão falhou ou foi cancelada
+      trabalho: '{{ states(''sensor.imp01_a1_dispositivo_exemplo_1_task_name'') }}'
+  - condition: template
+    value_template: '{{ tipo != ''ignorar'' }}'
+  - delay: 00:00:02
+  - condition: template
+    value_template: '{{ states(''sensor.imp01_a1_dispositivo_exemplo_1_print_status'') == trigger.to_state.state }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: '{{ tipo }}'
+      titulo: Imp01 — {{ titulos[tipo] }}
+      mensagem: '{{ trabalho if trabalho not in [''unknown'',''unavailable'',''none'',''None'',''''] else ''Trabalho
+        não informado'' }}
+
+        Estado: {{ trigger.to_state.state }}'
+      dados:
+        tag: imp01_estado
+        ttl: 3600
+- id: notificacoes_3d_imp01_conexao_v1
+  alias: Notificações 3D • Imp01 • Comunicação
+  mode: restart
+  triggers:
+  - trigger: state
+    entity_id: sensor.imp01_a1_dispositivo_exemplo_1_print_status
+    to:
+    - unavailable
+    - unknown
+    - offline
+    for: 00:02:00
+    id: perda
+  - trigger: state
+    entity_id: sensor.imp01_a1_dispositivo_exemplo_1_print_status
+    from:
+    - unavailable
+    - unknown
+    - offline
+    id: retorno
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.from_state is not none and trigger.to_state is not none }}'
+  actions:
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ trigger.id == ''perda'' and trigger.from_state.state in [''prepare'', ''preparing'',
+          ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+          ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+          ''cancelled'', ''canceled''] }}'
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.notificacoes_3d_imp01_offline
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: conexao
+          titulo: Imp01 — Sem comunicação
+          mensagem: O estado da impressora está indisponível há pelo menos 2 minutos. Isso não confirma falta de
+            energia.
+          dados:
+            tag: imp01_conexao
+            ttl: 600
+    - conditions:
+      - condition: template
+        value_template: '{{ trigger.id == ''retorno'' and trigger.to_state.state in [''prepare'', ''preparing'',
+          ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+          ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+          ''cancelled'', ''canceled''] and is_state(''input_boolean.notificacoes_3d_imp01_offline'',''on'') }}'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.notificacoes_3d_imp01_offline
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: conexao
+          titulo: Imp01 — Comunicação restabelecida
+          mensagem: O HA voltou a receber o estado da impressora.
+          dados:
+            tag: imp01_conexao
+            ttl: 600
+- id: notificacoes_3d_imp02_estado_v1
+  alias: Notificações 3D • Imp02 • Mudanças da impressão
+  mode: queued
+  max: 10
+  trace:
+    stored_traces: 20
+  triggers:
+  - trigger: state
+    entity_id: sensor.imp02_a1_dispositivo_exemplo_2_print_status
+    to: null
+  conditions:
+  - condition: template
+    value_template: '{{ trigger is defined and trigger.from_state is not none and trigger.to_state is not none and
+      trigger.from_state.state in [''prepare'', ''preparing'', ''slicing'', ''running'', ''printing'', ''pause'',
+      ''paused'', ''finish'', ''finished'', ''complete'', ''completed'', ''success'', ''idle'', ''standby'', ''ready'',
+      ''stop'', ''stopped'', ''failed'', ''error'', ''cancelled'', ''canceled''] and trigger.to_state.state in [''prepare'',
+      ''preparing'', ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+      ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+      ''cancelled'', ''canceled''] }}'
+  actions:
+  - variables:
+      tipo: '{%- set antes = trigger.from_state.state -%}
+
+        {%- set novo = trigger.to_state.state -%}
+
+        {%- set ativos = [''running'',''printing'',''pause'',''paused'',''prepare'',''preparing'',''slicing''] -%}
+
+        {%- set finais = [''finish'',''finished'',''complete'',''completed'',''success''] -%}
+
+        {%- if novo in finais and antes in ativos -%}conclusao
+
+        {%- elif novo in [''failed'',''error'',''cancelled'',''canceled''] and antes in ativos -%}falha
+
+        {%- elif novo in [''pause'',''paused''] and antes in [''running'',''printing'',''prepare'',''preparing'',''slicing'']
+        -%}pausa
+
+        {%- elif novo in [''running'',''printing''] and antes in [''pause'',''paused''] -%}retomada
+
+        {%- elif novo in [''running'',''printing''] and antes in [''prepare'',''preparing'',''slicing'',''idle'',''standby'',''ready'',''finish'',''finished'',''complete'',''completed'',''success'',''stop'',''stopped'']
+        -%}inicio
+
+        {%- else -%}ignorar{%- endif -%}'
+      titulos: *id001
+      trabalho: '{{ states(''sensor.imp02_a1_dispositivo_exemplo_2_task_name'') }}'
+  - condition: template
+    value_template: '{{ tipo != ''ignorar'' }}'
+  - delay: 00:00:02
+  - condition: template
+    value_template: '{{ states(''sensor.imp02_a1_dispositivo_exemplo_2_print_status'') == trigger.to_state.state }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: '{{ tipo }}'
+      titulo: Imp02 — {{ titulos[tipo] }}
+      mensagem: '{{ trabalho if trabalho not in [''unknown'',''unavailable'',''none'',''None'',''''] else ''Trabalho
+        não informado'' }}
+
+        Estado: {{ trigger.to_state.state }}'
+      dados:
+        tag: imp02_estado
+        ttl: 3600
+- id: notificacoes_3d_imp02_conexao_v1
+  alias: Notificações 3D • Imp02 • Comunicação
+  mode: restart
+  triggers:
+  - trigger: state
+    entity_id: sensor.imp02_a1_dispositivo_exemplo_2_print_status
+    to:
+    - unavailable
+    - unknown
+    - offline
+    for: 00:02:00
+    id: perda
+  - trigger: state
+    entity_id: sensor.imp02_a1_dispositivo_exemplo_2_print_status
+    from:
+    - unavailable
+    - unknown
+    - offline
+    id: retorno
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.from_state is not none and trigger.to_state is not none }}'
+  actions:
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ trigger.id == ''perda'' and trigger.from_state.state in [''prepare'', ''preparing'',
+          ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+          ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+          ''cancelled'', ''canceled''] }}'
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.notificacoes_3d_imp02_offline
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: conexao
+          titulo: Imp02 — Sem comunicação
+          mensagem: O estado da impressora está indisponível há pelo menos 2 minutos. Isso não confirma falta de
+            energia.
+          dados:
+            tag: imp02_conexao
+            ttl: 600
+    - conditions:
+      - condition: template
+        value_template: '{{ trigger.id == ''retorno'' and trigger.to_state.state in [''prepare'', ''preparing'',
+          ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+          ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+          ''cancelled'', ''canceled''] and is_state(''input_boolean.notificacoes_3d_imp02_offline'',''on'') }}'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.notificacoes_3d_imp02_offline
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: conexao
+          titulo: Imp02 — Comunicação restabelecida
+          mensagem: O HA voltou a receber o estado da impressora.
+          dados:
+            tag: imp02_conexao
+            ttl: 600
+- id: notificacoes_3d_imp03_estado_v1
+  alias: Notificações 3D • Imp03 • Mudanças da impressão
+  mode: queued
+  max: 10
+  trace:
+    stored_traces: 20
+  triggers:
+  - trigger: state
+    entity_id: sensor.imp03_a1_dispositivo_exemplo_3_print_status
+    to: null
+  conditions:
+  - condition: template
+    value_template: '{{ trigger is defined and trigger.from_state is not none and trigger.to_state is not none and
+      trigger.from_state.state in [''prepare'', ''preparing'', ''slicing'', ''running'', ''printing'', ''pause'',
+      ''paused'', ''finish'', ''finished'', ''complete'', ''completed'', ''success'', ''idle'', ''standby'', ''ready'',
+      ''stop'', ''stopped'', ''failed'', ''error'', ''cancelled'', ''canceled''] and trigger.to_state.state in [''prepare'',
+      ''preparing'', ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+      ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+      ''cancelled'', ''canceled''] }}'
+  actions:
+  - variables:
+      tipo: '{%- set antes = trigger.from_state.state -%}
+
+        {%- set novo = trigger.to_state.state -%}
+
+        {%- set ativos = [''running'',''printing'',''pause'',''paused'',''prepare'',''preparing'',''slicing''] -%}
+
+        {%- set finais = [''finish'',''finished'',''complete'',''completed'',''success''] -%}
+
+        {%- if novo in finais and antes in ativos -%}conclusao
+
+        {%- elif novo in [''failed'',''error'',''cancelled'',''canceled''] and antes in ativos -%}falha
+
+        {%- elif novo in [''pause'',''paused''] and antes in [''running'',''printing'',''prepare'',''preparing'',''slicing'']
+        -%}pausa
+
+        {%- elif novo in [''running'',''printing''] and antes in [''pause'',''paused''] -%}retomada
+
+        {%- elif novo in [''running'',''printing''] and antes in [''prepare'',''preparing'',''slicing'',''idle'',''standby'',''ready'',''finish'',''finished'',''complete'',''completed'',''success'',''stop'',''stopped'']
+        -%}inicio
+
+        {%- else -%}ignorar{%- endif -%}'
+      titulos: *id001
+      trabalho: '{{ states(''sensor.imp03_a1_dispositivo_exemplo_3_task_name'') }}'
+  - condition: template
+    value_template: '{{ tipo != ''ignorar'' }}'
+  - delay: 00:00:02
+  - condition: template
+    value_template: '{{ states(''sensor.imp03_a1_dispositivo_exemplo_3_print_status'') == trigger.to_state.state }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: '{{ tipo }}'
+      titulo: Imp03 — {{ titulos[tipo] }}
+      mensagem: '{{ trabalho if trabalho not in [''unknown'',''unavailable'',''none'',''None'',''''] else ''Trabalho
+        não informado'' }}
+
+        Estado: {{ trigger.to_state.state }}'
+      dados:
+        tag: imp03_estado
+        ttl: 3600
+- id: notificacoes_3d_imp03_conexao_v1
+  alias: Notificações 3D • Imp03 • Comunicação
+  mode: restart
+  triggers:
+  - trigger: state
+    entity_id: sensor.imp03_a1_dispositivo_exemplo_3_print_status
+    to:
+    - unavailable
+    - unknown
+    - offline
+    for: 00:02:00
+    id: perda
+  - trigger: state
+    entity_id: sensor.imp03_a1_dispositivo_exemplo_3_print_status
+    from:
+    - unavailable
+    - unknown
+    - offline
+    id: retorno
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.from_state is not none and trigger.to_state is not none }}'
+  actions:
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ trigger.id == ''perda'' and trigger.from_state.state in [''prepare'', ''preparing'',
+          ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+          ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+          ''cancelled'', ''canceled''] }}'
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.notificacoes_3d_imp03_offline
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: conexao
+          titulo: Imp03 — Sem comunicação
+          mensagem: O estado da impressora está indisponível há pelo menos 2 minutos. Isso não confirma falta de
+            energia.
+          dados:
+            tag: imp03_conexao
+            ttl: 600
+    - conditions:
+      - condition: template
+        value_template: '{{ trigger.id == ''retorno'' and trigger.to_state.state in [''prepare'', ''preparing'',
+          ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+          ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+          ''cancelled'', ''canceled''] and is_state(''input_boolean.notificacoes_3d_imp03_offline'',''on'') }}'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.notificacoes_3d_imp03_offline
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: conexao
+          titulo: Imp03 — Comunicação restabelecida
+          mensagem: O HA voltou a receber o estado da impressora.
+          dados:
+            tag: imp03_conexao
+            ttl: 600
+- id: notificacoes_3d_imp04_estado_v1
+  alias: Notificações 3D • Imp04 • Mudanças da impressão
+  mode: queued
+  max: 10
+  trace:
+    stored_traces: 20
+  triggers:
+  - trigger: state
+    entity_id: sensor.imp04_a1_dispositivo_exemplo_4_print_status
+    to: null
+  conditions:
+  - condition: template
+    value_template: '{{ trigger is defined and trigger.from_state is not none and trigger.to_state is not none and
+      trigger.from_state.state in [''prepare'', ''preparing'', ''slicing'', ''running'', ''printing'', ''pause'',
+      ''paused'', ''finish'', ''finished'', ''complete'', ''completed'', ''success'', ''idle'', ''standby'', ''ready'',
+      ''stop'', ''stopped'', ''failed'', ''error'', ''cancelled'', ''canceled''] and trigger.to_state.state in [''prepare'',
+      ''preparing'', ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+      ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+      ''cancelled'', ''canceled''] }}'
+  actions:
+  - variables:
+      tipo: '{%- set antes = trigger.from_state.state -%}
+
+        {%- set novo = trigger.to_state.state -%}
+
+        {%- set ativos = [''running'',''printing'',''pause'',''paused'',''prepare'',''preparing'',''slicing''] -%}
+
+        {%- set finais = [''finish'',''finished'',''complete'',''completed'',''success''] -%}
+
+        {%- if novo in finais and antes in ativos -%}conclusao
+
+        {%- elif novo in [''failed'',''error'',''cancelled'',''canceled''] and antes in ativos -%}falha
+
+        {%- elif novo in [''pause'',''paused''] and antes in [''running'',''printing'',''prepare'',''preparing'',''slicing'']
+        -%}pausa
+
+        {%- elif novo in [''running'',''printing''] and antes in [''pause'',''paused''] -%}retomada
+
+        {%- elif novo in [''running'',''printing''] and antes in [''prepare'',''preparing'',''slicing'',''idle'',''standby'',''ready'',''finish'',''finished'',''complete'',''completed'',''success'',''stop'',''stopped'']
+        -%}inicio
+
+        {%- else -%}ignorar{%- endif -%}'
+      titulos: *id001
+      trabalho: '{{ states(''sensor.imp04_a1_dispositivo_exemplo_4_task_name'') }}'
+  - condition: template
+    value_template: '{{ tipo != ''ignorar'' }}'
+  - delay: 00:00:02
+  - condition: template
+    value_template: '{{ states(''sensor.imp04_a1_dispositivo_exemplo_4_print_status'') == trigger.to_state.state }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: '{{ tipo }}'
+      titulo: Imp04 — {{ titulos[tipo] }}
+      mensagem: '{{ trabalho if trabalho not in [''unknown'',''unavailable'',''none'',''None'',''''] else ''Trabalho
+        não informado'' }}
+
+        Estado: {{ trigger.to_state.state }}'
+      dados:
+        tag: imp04_estado
+        ttl: 3600
+- id: notificacoes_3d_imp04_conexao_v1
+  alias: Notificações 3D • Imp04 • Comunicação
+  mode: restart
+  triggers:
+  - trigger: state
+    entity_id: sensor.imp04_a1_dispositivo_exemplo_4_print_status
+    to:
+    - unavailable
+    - unknown
+    - offline
+    for: 00:02:00
+    id: perda
+  - trigger: state
+    entity_id: sensor.imp04_a1_dispositivo_exemplo_4_print_status
+    from:
+    - unavailable
+    - unknown
+    - offline
+    id: retorno
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.from_state is not none and trigger.to_state is not none }}'
+  actions:
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ trigger.id == ''perda'' and trigger.from_state.state in [''prepare'', ''preparing'',
+          ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+          ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+          ''cancelled'', ''canceled''] }}'
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.notificacoes_3d_imp04_offline
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: conexao
+          titulo: Imp04 — Sem comunicação
+          mensagem: O estado da impressora está indisponível há pelo menos 2 minutos. Isso não confirma falta de
+            energia.
+          dados:
+            tag: imp04_conexao
+            ttl: 600
+    - conditions:
+      - condition: template
+        value_template: '{{ trigger.id == ''retorno'' and trigger.to_state.state in [''prepare'', ''preparing'',
+          ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+          ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+          ''cancelled'', ''canceled''] and is_state(''input_boolean.notificacoes_3d_imp04_offline'',''on'') }}'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.notificacoes_3d_imp04_offline
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: conexao
+          titulo: Imp04 — Comunicação restabelecida
+          mensagem: O HA voltou a receber o estado da impressora.
+          dados:
+            tag: imp04_conexao
+            ttl: 600
+- id: notificacoes_3d_imp05_estado_v1
+  alias: Notificações 3D • U1 • Mudanças da impressão
+  mode: queued
+  max: 10
+  trace:
+    stored_traces: 20
+  triggers:
+  - trigger: state
+    entity_id: sensor.imp05_print_state
+    to: null
+  conditions:
+  - condition: template
+    value_template: '{{ trigger is defined and trigger.from_state is not none and trigger.to_state is not none and
+      trigger.from_state.state in [''prepare'', ''preparing'', ''slicing'', ''running'', ''printing'', ''pause'',
+      ''paused'', ''finish'', ''finished'', ''complete'', ''completed'', ''success'', ''idle'', ''standby'', ''ready'',
+      ''stop'', ''stopped'', ''failed'', ''error'', ''cancelled'', ''canceled''] and trigger.to_state.state in [''prepare'',
+      ''preparing'', ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+      ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+      ''cancelled'', ''canceled''] }}'
+  actions:
+  - variables:
+      tipo: '{%- set antes = trigger.from_state.state -%}
+
+        {%- set novo = trigger.to_state.state -%}
+
+        {%- set ativos = [''running'',''printing'',''pause'',''paused'',''prepare'',''preparing'',''slicing''] -%}
+
+        {%- set finais = [''finish'',''finished'',''complete'',''completed'',''success''] -%}
+
+        {%- if novo in finais and antes in ativos -%}conclusao
+
+        {%- elif novo in [''failed'',''error'',''cancelled'',''canceled''] and antes in ativos -%}falha
+
+        {%- elif novo in [''pause'',''paused''] and antes in [''running'',''printing'',''prepare'',''preparing'',''slicing'']
+        -%}pausa
+
+        {%- elif novo in [''running'',''printing''] and antes in [''pause'',''paused''] -%}retomada
+
+        {%- elif novo in [''running'',''printing''] and antes in [''prepare'',''preparing'',''slicing'',''idle'',''standby'',''ready'',''finish'',''finished'',''complete'',''completed'',''success'',''stop'',''stopped'']
+        -%}inicio
+
+        {%- else -%}ignorar{%- endif -%}'
+      titulos: *id001
+      trabalho: '{{ states(''sensor.imp05_filename'') }}'
+  - condition: template
+    value_template: '{{ tipo != ''ignorar'' }}'
+  - delay: 00:00:02
+  - condition: template
+    value_template: '{{ states(''sensor.imp05_print_state'') == trigger.to_state.state }}'
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: '{{ tipo }}'
+      titulo: U1 — {{ titulos[tipo] }}
+      mensagem: '{{ trabalho if trabalho not in [''unknown'',''unavailable'',''none'',''None'',''''] else ''Trabalho
+        não informado'' }}
+
+        Estado: {{ trigger.to_state.state }}'
+      dados:
+        tag: imp05_estado
+        ttl: 3600
+- id: notificacoes_3d_imp05_conexao_v1
+  alias: Notificações 3D • U1 • Comunicação
+  mode: restart
+  triggers:
+  - trigger: state
+    entity_id: sensor.imp05_print_state
+    to:
+    - unavailable
+    - unknown
+    - offline
+    for: 00:02:00
+    id: perda
+  - trigger: state
+    entity_id: sensor.imp05_print_state
+    from:
+    - unavailable
+    - unknown
+    - offline
+    id: retorno
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.from_state is not none and trigger.to_state is not none }}'
+  actions:
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ trigger.id == ''perda'' and trigger.from_state.state in [''prepare'', ''preparing'',
+          ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+          ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+          ''cancelled'', ''canceled''] }}'
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.notificacoes_3d_imp05_offline
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: conexao
+          titulo: U1 — Sem comunicação
+          mensagem: O estado da impressora está indisponível há pelo menos 2 minutos. Isso não confirma falta de
+            energia.
+          dados:
+            tag: imp05_conexao
+            ttl: 600
+    - conditions:
+      - condition: template
+        value_template: '{{ trigger.id == ''retorno'' and trigger.to_state.state in [''prepare'', ''preparing'',
+          ''slicing'', ''running'', ''printing'', ''pause'', ''paused'', ''finish'', ''finished'', ''complete'',
+          ''completed'', ''success'', ''idle'', ''standby'', ''ready'', ''stop'', ''stopped'', ''failed'', ''error'',
+          ''cancelled'', ''canceled''] and is_state(''input_boolean.notificacoes_3d_imp05_offline'',''on'') }}'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.notificacoes_3d_imp05_offline
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: conexao
+          titulo: U1 — Comunicação restabelecida
+          mensagem: O HA voltou a receber o estado da impressora.
+          dados:
+            tag: imp05_conexao
+            ttl: 600
+- id: notificacoes_3d_spoolman_v1
+  alias: Notificações 3D • Spoolman • Débito sem confirmação
+  mode: queued
+  max: 20
+  triggers:
+  - trigger: persistent_notification
+    notification_id: filamento_imp1_transacao_incerta
+    update_type:
+    - added
+  - trigger: persistent_notification
+    notification_id: filamento_imp2_transacao_incerta
+    update_type:
+    - added
+  - trigger: persistent_notification
+    notification_id: filamento_imp3_transacao_incerta
+    update_type:
+    - added
+  - trigger: persistent_notification
+    notification_id: filamento_imp4_transacao_incerta
+    update_type:
+    - added
+  - trigger: persistent_notification
+    notification_id: filamento_imp5_transacao_incerta
+    update_type:
+    - added
+  actions:
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: spoolman
+      titulo: '{{ trigger.notification.title }}'
+      mensagem: '{{ trigger.notification.message }}'
+      dados:
+        tag: '{{ trigger.notification.notification_id }}'
+        ttl: 3600
+- id: notificacoes_3d_sync_v1
+  alias: Notificações 3D • Bambu • Falha na sincronização do filamento
+  mode: queued
+  max: 30
+  triggers:
+  - trigger: state
+    entity_id:
+    - input_text.imp1_externo_sync_bambu
+    - input_text.imp1_ams1_sync_bambu
+    - input_text.imp1_ams2_sync_bambu
+    - input_text.imp1_ams3_sync_bambu
+    - input_text.imp1_ams4_sync_bambu
+    - input_text.imp2_externo_sync_bambu
+    - input_text.imp2_ams1_sync_bambu
+    - input_text.imp2_ams2_sync_bambu
+    - input_text.imp2_ams3_sync_bambu
+    - input_text.imp2_ams4_sync_bambu
+    - input_text.imp3_externo_sync_bambu
+    - input_text.imp3_ams1_sync_bambu
+    - input_text.imp3_ams2_sync_bambu
+    - input_text.imp3_ams3_sync_bambu
+    - input_text.imp3_ams4_sync_bambu
+    - input_text.imp4_externo_sync_bambu
+    - input_text.imp4_ams1_sync_bambu
+    - input_text.imp4_ams2_sync_bambu
+    - input_text.imp4_ams3_sync_bambu
+    - input_text.imp4_ams4_sync_bambu
+    to: null
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.from_state is not none and trigger.to_state is not none and trigger.from_state.state
+      not in [''unknown'',''unavailable''] and (trigger.to_state.state.startswith(''Erro:'') or trigger.to_state.state.startswith(''Sem
+      confirmação'')) }}'
+  actions:
+  - action: script.notificacoes_3d_enviar
+    continue_on_error: true
+    data:
+      categoria: sincronizacao
+      titulo: ⚠️ Filamento — Escrita sem confirmação
+      mensagem: '{{ trigger.to_state.name }}: {{ trigger.to_state.state }}'
+      dados:
+        tag: '{{ trigger.entity_id }}'
+        ttl: 3600

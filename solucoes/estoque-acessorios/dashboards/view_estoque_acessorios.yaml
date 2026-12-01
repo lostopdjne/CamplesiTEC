@@ -1,0 +1,134 @@
+type: masonry
+path: acessorios
+title: Acessórios
+icon: mdi:package-variant-closed
+cards:
+  - type: markdown
+    title: 🧩 Estoque de acessórios
+    content: |-
+      {% from 'estoque_acessorios.jinja' import faixa, num -%}
+      {% set it = state_attr('sensor.estoque_acessorios', 'itens') or {} -%}
+      {% if it | count == 0 -%}
+      ⏳ Aguardando a carga inicial (até 1 min após reiniciar o HA).
+      {%- else -%}
+      {% set ordem = {'vermelho': 0, 'amarelo': 1, 'ok': 2, 'livre': 3} -%}
+      {% set ns = namespace(l=[], v=0, a=0, total=0) -%}
+      {% for c, x in it.items() -%}
+      {% set f = faixa(x) -%}
+      {% if f == 'vermelho' %}{% set ns.v = ns.v + 1 %}{% elif f == 'amarelo' %}{% set ns.a = ns.a + 1 %}{% endif -%}
+      {% set ns.total = ns.total + (x.q | float(0)) * (x.c | float(0)) -%}
+      {% set ns.l = ns.l + [{'k': ordem[f] ~ '|' ~ (x.n | lower), 'c': c, 'x': x, 'f': f}] -%}
+      {% endfor -%}
+      📦 **{{ it | count }} acessórios** · 🔴 {{ ns.v }} · 🟡 {{ ns.a }}{% if ns.total > 0 %} · 💰 R$ {{ '%.2f' | format(ns.total) | replace('.', ',') }} em estoque{% endif %}
+
+      {% set cons = state_attr('sensor.estoque_acessorios_consumo', 'ac') or {} -%}
+      {% set dc = states('sensor.estoque_acessorios_consumo') | int(0) -%}
+      | | Acessório | Estoque | Mín. | Crít. | Vendas {{ dc }} d |
+      |:-:|:--|--:|--:|--:|--:|
+      {% for i in ns.l | sort(attribute='k') -%}
+      | {{ {'vermelho': '🔴', 'amarelo': '🟡', 'ok': '🟢', 'livre': '⚪'}[i.f] }} | **{{ i.x.n }}** <font color="gray">{{ i.c }}</font> | {{ num(i.x.q) }} {{ i.x.u }} | {{ num(i.x.a) if i.x.a | float(0) > 0 else '—' }} | {{ num(i.x.v) if i.x.v | float(0) > 0 else '—' }} | {{ num(cons.get(i.x.n, 0)) if dc else '—' }} |
+      {% endfor -%}
+
+      <font color="gray">⚪ sem mínimo definido (não avisa) · 🟡 no mínimo ou abaixo · 🔴 no crítico ou abaixo</font>
+      {%- endif %}
+  - type: vertical-stack
+    cards:
+      - type: entities
+        title: ✏️ Cadastro
+        show_header_toggle: false
+        state_color: false
+        entities:
+          - entity: input_select.estoque_acessorios_item
+          - entity: input_text.estoque_acessorios_nome
+          - entity: input_text.estoque_acessorios_unidade
+          - entity: input_number.estoque_acessorios_estoque
+          - entity: input_number.estoque_acessorios_minimo
+          - entity: input_number.estoque_acessorios_critico
+          - entity: input_number.estoque_acessorios_custo
+          - entity: input_text.estoque_acessorios_fornecedor
+      - type: grid
+        columns: 3
+        square: false
+        cards:
+          - type: button
+            name: Salvar
+            icon: mdi:content-save
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: script.estoque_acessorios_salvar
+          - type: button
+            name: Novo
+            icon: mdi:plus-box
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: input_select.select_option
+              target:
+                entity_id: input_select.estoque_acessorios_item
+              data:
+                option: "➕ Novo acessório"
+          - type: button
+            name: Remover
+            icon: mdi:delete
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: script.estoque_acessorios_remover
+              confirmation:
+                text: Remover o acessório escolhido da lista? O estoque dele será apagado.
+  - type: vertical-stack
+    cards:
+      - type: entities
+        title: 🔄 Entrada / saída
+        show_header_toggle: false
+        entities:
+          - entity: input_select.estoque_acessorios_item
+          - entity: input_number.estoque_acessorios_movimento
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          - type: button
+            name: Entrada
+            icon: mdi:arrow-down-bold-box
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: script.estoque_acessorios_movimentar
+              data:
+                sentido: entrada
+          - type: button
+            name: Saída
+            icon: mdi:arrow-up-bold-box
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: script.estoque_acessorios_movimentar
+              data:
+                sentido: saida
+      - type: markdown
+        content: |-
+          {% from 'estoque_acessorios.jinja' import num -%}
+          {% set u = state_attr('sensor.estoque_acessorios', 'ultimo') or {} -%}
+          {% if u.op | default('') == 'lote_ajustar' -%}
+          🕒 {{ as_timestamp(u.quando) | timestamp_custom('%d/%m %H:%M') }} · {% if u.motivo %}<font color="gray">{{ u.motivo }}</font>{% endif %}
+          {% for i in u.itens | default([]) -%}
+          {{ '➕' if i.delta > 0 else '➖' }} **{{ num(i.delta | abs) }}** {{ i.nome }}{% if i.codigo %} · {{ num(i.antes) }} → **{{ num(i.depois) }}**{% else %} · ⚠️ não cadastrado{% endif %}
+          {% endfor -%}
+          {%- elif u.op | default('') == 'ajustar' and u.achou | default(0) == 1 -%}
+          🕒 {{ as_timestamp(u.quando) | timestamp_custom('%d/%m %H:%M') }} · {{ '➕' if u.delta > 0 else '➖' }} **{{ num(u.delta | abs) }}** {{ u.nome }} · {{ num(u.antes) }} → **{{ num(u.depois) }}**{% if u.motivo %} · <font color="gray">{{ u.motivo }}</font>{% endif %}
+          {%- elif u.op | default('') == 'ajustar' -%}
+          ⚠️ Acessório "{{ u.codigo }}" não encontrado na última movimentação.
+          {%- elif u.op | default('') -%}
+          🕒 {{ as_timestamp(u.quando) | timestamp_custom('%d/%m %H:%M') }} · {{ {'salvar': '💾 Salvo', 'remover': '🗑️ Removido', 'lote': '📥 Carga'}[u.op] | default(u.op) }}{% if u.nome %} · {{ u.nome }}{% endif %}
+          {%- else -%}
+          Nenhuma movimentação ainda.
+          {%- endif %}
+  - type: entities
+    title: 🔗 Integração com o Mercado Livre
+    show_header_toggle: false
+    entities:
+      - entity: input_boolean.estoque_acessorios_baixa_agencia
+      - entity: input_boolean.estoque_aviso_venda_operador_a
+      - entity: input_boolean.estoque_aviso_venda_operador_b

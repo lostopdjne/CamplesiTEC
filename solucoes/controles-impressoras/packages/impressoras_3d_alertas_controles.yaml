@@ -1,0 +1,302 @@
+
+
+template:
+- sensor:
+  - name: Imp01 Erro descrição
+    default_entity_id: sensor.imp01_erro_descricao
+    unique_id: imp01_erro_descricao_v1
+    state: '{% set texto %}{% set ns = namespace(msg=[]) %}{% if is_state(''binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors'',''on'')
+      %}{% set obj = states[''binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors''] %}{% if obj is defined and obj
+      is not none %}{% for k,v in obj.attributes.items() %}{% if (k.endswith(''-Error'') or k in [''error'',''message'',''error_message'',''description''])
+      and v and v|string not in ns.msg %}{% set ns.msg = ns.msg + [v|string] %}{% endif %}{% endfor %}{% endif %}{%
+      endif %}{% if is_state(''binary_sensor.imp01_a1_dispositivo_exemplo_1_print_error'',''on'') %}{% set m=state_attr(''binary_sensor.imp01_a1_dispositivo_exemplo_1_print_error'',''error'')
+      %}{% if m and m not in ns.msg %}{% set ns.msg=ns.msg+[m] %}{% endif %}{% endif %}{% if ns.msg %}{{ ns.msg
+      | join(''
+
+      '') }}{% elif is_state(''binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors'',''on'') or is_state(''binary_sensor.imp01_a1_dispositivo_exemplo_1_print_error'',''on'')
+      %}A impressora informou um erro, mas não forneceu a descrição. Consulte a tela da impressora.{% elif states(''binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors'')
+      in [''unknown'',''unavailable''] %}Sem comunicação com o diagnóstico.{% else %}Sem erros{% endif %}{% endset
+      %}{{ texto | trim | truncate(250,true,''…'') }}'
+    attributes:
+      descricao: '{% set ns = namespace(msg=[]) %}{% if is_state(''binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors'',''on'')
+        %}{% set obj = states[''binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors''] %}{% if obj is defined and
+        obj is not none %}{% for k,v in obj.attributes.items() %}{% if (k.endswith(''-Error'') or k in [''error'',''message'',''error_message'',''description''])
+        and v and v|string not in ns.msg %}{% set ns.msg = ns.msg + [v|string] %}{% endif %}{% endfor %}{% endif
+        %}{% endif %}{% if is_state(''binary_sensor.imp01_a1_dispositivo_exemplo_1_print_error'',''on'') %}{% set m=state_attr(''binary_sensor.imp01_a1_dispositivo_exemplo_1_print_error'',''error'')
+        %}{% if m and m not in ns.msg %}{% set ns.msg=ns.msg+[m] %}{% endif %}{% endif %}{% if ns.msg %}{{ ns.msg
+        | join(''
+
+        '') }}{% elif is_state(''binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors'',''on'') or is_state(''binary_sensor.imp01_a1_dispositivo_exemplo_1_print_error'',''on'')
+        %}A impressora informou um erro, mas não forneceu a descrição. Consulte a tela da impressora.{% elif states(''binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors'')
+        in [''unknown'',''unavailable''] %}Sem comunicação com o diagnóstico.{% else %}Sem erros{% endif %}'
+      ativo: '{{ is_state(''binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors'',''on'') or is_state(''binary_sensor.imp01_a1_dispositivo_exemplo_1_print_error'',''on'')
+        }}'
+    icon: mdi:alert-circle-outline
+  - name: Imp02 Erro descrição
+    default_entity_id: sensor.imp02_erro_descricao
+    unique_id: imp02_erro_descricao_v1
+    state: '{% set texto %}{% set ns = namespace(msg=[]) %}{% if is_state(''binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors'',''on'')
+      %}{% set obj = states[''binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors''] %}{% if obj is defined and obj
+      is not none %}{% for k,v in obj.attributes.items() %}{% if (k.endswith(''-Error'') or k in [''error'',''message'',''error_message'',''description''])
+      and v and v|string not in ns.msg %}{% set ns.msg = ns.msg + [v|string] %}{% endif %}{% endfor %}{% endif %}{%
+      endif %}{% if is_state(''binary_sensor.imp02_a1_dispositivo_exemplo_2_print_error'',''on'') %}{% set m=state_attr(''binary_sensor.imp02_a1_dispositivo_exemplo_2_print_error'',''error'')
+      %}{% if m and m not in ns.msg %}{% set ns.msg=ns.msg+[m] %}{% endif %}{% endif %}{% if ns.msg %}{{ ns.msg
+      | join(''
+
+      '') }}{% elif is_state(''binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors'',''on'') or is_state(''binary_sensor.imp02_a1_dispositivo_exemplo_2_print_error'',''on'')
+      %}A impressora informou um erro, mas não forneceu a descrição. Consulte a tela da impressora.{% elif states(''binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors'')
+      in [''unknown'',''unavailable''] %}Sem comunicação com o diagnóstico.{% else %}Sem erros{% endif %}{% endset
+      %}{{ texto | trim | truncate(250,true,''…'') }}'
+    attributes:
+      descricao: '{% set ns = namespace(msg=[]) %}{% if is_state(''binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors'',''on'')
+        %}{% set obj = states[''binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors''] %}{% if obj is defined and
+        obj is not none %}{% for k,v in obj.attributes.items() %}{% if (k.endswith(''-Error'') or k in [''error'',''message'',''error_message'',''description''])
+        and v and v|string not in ns.msg %}{% set ns.msg = ns.msg + [v|string] %}{% endif %}{% endfor %}{% endif
+        %}{% endif %}{% if is_state(''binary_sensor.imp02_a1_dispositivo_exemplo_2_print_error'',''on'') %}{% set m=state_attr(''binary_sensor.imp02_a1_dispositivo_exemplo_2_print_error'',''error'')
+        %}{% if m and m not in ns.msg %}{% set ns.msg=ns.msg+[m] %}{% endif %}{% endif %}{% if ns.msg %}{{ ns.msg
+        | join(''
+
+        '') }}{% elif is_state(''binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors'',''on'') or is_state(''binary_sensor.imp02_a1_dispositivo_exemplo_2_print_error'',''on'')
+        %}A impressora informou um erro, mas não forneceu a descrição. Consulte a tela da impressora.{% elif states(''binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors'')
+        in [''unknown'',''unavailable''] %}Sem comunicação com o diagnóstico.{% else %}Sem erros{% endif %}'
+      ativo: '{{ is_state(''binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors'',''on'') or is_state(''binary_sensor.imp02_a1_dispositivo_exemplo_2_print_error'',''on'')
+        }}'
+    icon: mdi:alert-circle-outline
+  - name: Imp03 Erro descrição
+    default_entity_id: sensor.imp03_erro_descricao
+    unique_id: imp03_erro_descricao_v1
+    state: '{% set texto %}{% set ns = namespace(msg=[]) %}{% if is_state(''binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors'',''on'')
+      %}{% set obj = states[''binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors''] %}{% if obj is defined and obj
+      is not none %}{% for k,v in obj.attributes.items() %}{% if (k.endswith(''-Error'') or k in [''error'',''message'',''error_message'',''description''])
+      and v and v|string not in ns.msg %}{% set ns.msg = ns.msg + [v|string] %}{% endif %}{% endfor %}{% endif %}{%
+      endif %}{% if is_state(''binary_sensor.imp03_a1_dispositivo_exemplo_3_print_error'',''on'') %}{% set m=state_attr(''binary_sensor.imp03_a1_dispositivo_exemplo_3_print_error'',''error'')
+      %}{% if m and m not in ns.msg %}{% set ns.msg=ns.msg+[m] %}{% endif %}{% endif %}{% if ns.msg %}{{ ns.msg
+      | join(''
+
+      '') }}{% elif is_state(''binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors'',''on'') or is_state(''binary_sensor.imp03_a1_dispositivo_exemplo_3_print_error'',''on'')
+      %}A impressora informou um erro, mas não forneceu a descrição. Consulte a tela da impressora.{% elif states(''binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors'')
+      in [''unknown'',''unavailable''] %}Sem comunicação com o diagnóstico.{% else %}Sem erros{% endif %}{% endset
+      %}{{ texto | trim | truncate(250,true,''…'') }}'
+    attributes:
+      descricao: '{% set ns = namespace(msg=[]) %}{% if is_state(''binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors'',''on'')
+        %}{% set obj = states[''binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors''] %}{% if obj is defined and
+        obj is not none %}{% for k,v in obj.attributes.items() %}{% if (k.endswith(''-Error'') or k in [''error'',''message'',''error_message'',''description''])
+        and v and v|string not in ns.msg %}{% set ns.msg = ns.msg + [v|string] %}{% endif %}{% endfor %}{% endif
+        %}{% endif %}{% if is_state(''binary_sensor.imp03_a1_dispositivo_exemplo_3_print_error'',''on'') %}{% set m=state_attr(''binary_sensor.imp03_a1_dispositivo_exemplo_3_print_error'',''error'')
+        %}{% if m and m not in ns.msg %}{% set ns.msg=ns.msg+[m] %}{% endif %}{% endif %}{% if ns.msg %}{{ ns.msg
+        | join(''
+
+        '') }}{% elif is_state(''binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors'',''on'') or is_state(''binary_sensor.imp03_a1_dispositivo_exemplo_3_print_error'',''on'')
+        %}A impressora informou um erro, mas não forneceu a descrição. Consulte a tela da impressora.{% elif states(''binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors'')
+        in [''unknown'',''unavailable''] %}Sem comunicação com o diagnóstico.{% else %}Sem erros{% endif %}'
+      ativo: '{{ is_state(''binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors'',''on'') or is_state(''binary_sensor.imp03_a1_dispositivo_exemplo_3_print_error'',''on'')
+        }}'
+    icon: mdi:alert-circle-outline
+  - name: Imp04 Erro descrição
+    default_entity_id: sensor.imp04_erro_descricao
+    unique_id: imp04_erro_descricao_v1
+    state: '{% set texto %}{% set ns = namespace(msg=[]) %}{% if is_state(''binary_sensor.imp04_a1_dispositivo_exemplo_4_hms_errors'',''on'')
+      %}{% set obj = states[''binary_sensor.imp04_a1_dispositivo_exemplo_4_hms_errors''] %}{% if obj is defined and obj
+      is not none %}{% for k,v in obj.attributes.items() %}{% if (k.endswith(''-Error'') or k in [''error'',''message'',''error_message'',''description''])
+      and v and v|string not in ns.msg %}{% set ns.msg = ns.msg + [v|string] %}{% endif %}{% endfor %}{% endif %}{%
+      endif %}{% if is_state(''binary_sensor.imp04_a1_dispositivo_exemplo_4_print_error'',''on'') %}{% set m=state_attr(''binary_sensor.imp04_a1_dispositivo_exemplo_4_print_error'',''error'')
+      %}{% if m and m not in ns.msg %}{% set ns.msg=ns.msg+[m] %}{% endif %}{% endif %}{% if ns.msg %}{{ ns.msg
+      | join(''
+
+      '') }}{% elif is_state(''binary_sensor.imp04_a1_dispositivo_exemplo_4_hms_errors'',''on'') or is_state(''binary_sensor.imp04_a1_dispositivo_exemplo_4_print_error'',''on'')
+      %}A impressora informou um erro, mas não forneceu a descrição. Consulte a tela da impressora.{% elif states(''binary_sensor.imp04_a1_dispositivo_exemplo_4_hms_errors'')
+      in [''unknown'',''unavailable''] %}Sem comunicação com o diagnóstico.{% else %}Sem erros{% endif %}{% endset
+      %}{{ texto | trim | truncate(250,true,''…'') }}'
+    attributes:
+      descricao: '{% set ns = namespace(msg=[]) %}{% if is_state(''binary_sensor.imp04_a1_dispositivo_exemplo_4_hms_errors'',''on'')
+        %}{% set obj = states[''binary_sensor.imp04_a1_dispositivo_exemplo_4_hms_errors''] %}{% if obj is defined and
+        obj is not none %}{% for k,v in obj.attributes.items() %}{% if (k.endswith(''-Error'') or k in [''error'',''message'',''error_message'',''description''])
+        and v and v|string not in ns.msg %}{% set ns.msg = ns.msg + [v|string] %}{% endif %}{% endfor %}{% endif
+        %}{% endif %}{% if is_state(''binary_sensor.imp04_a1_dispositivo_exemplo_4_print_error'',''on'') %}{% set m=state_attr(''binary_sensor.imp04_a1_dispositivo_exemplo_4_print_error'',''error'')
+        %}{% if m and m not in ns.msg %}{% set ns.msg=ns.msg+[m] %}{% endif %}{% endif %}{% if ns.msg %}{{ ns.msg
+        | join(''
+
+        '') }}{% elif is_state(''binary_sensor.imp04_a1_dispositivo_exemplo_4_hms_errors'',''on'') or is_state(''binary_sensor.imp04_a1_dispositivo_exemplo_4_print_error'',''on'')
+        %}A impressora informou um erro, mas não forneceu a descrição. Consulte a tela da impressora.{% elif states(''binary_sensor.imp04_a1_dispositivo_exemplo_4_hms_errors'')
+        in [''unknown'',''unavailable''] %}Sem comunicação com o diagnóstico.{% else %}Sem erros{% endif %}'
+      ativo: '{{ is_state(''binary_sensor.imp04_a1_dispositivo_exemplo_4_hms_errors'',''on'') or is_state(''binary_sensor.imp04_a1_dispositivo_exemplo_4_print_error'',''on'')
+        }}'
+    icon: mdi:alert-circle-outline
+  - name: Imp05 Erro descrição
+    default_entity_id: sensor.imp05_erro_descricao
+    unique_id: imp05_erro_descricao_v1
+    state: '{% set texto %}{% set ns = namespace(msg=[]) %}{% if is_state(''binary_sensor.imp05_error'',''on'')
+      %}{% set obj = states[''binary_sensor.imp05_error''] %}{% if obj is defined and obj is not none %}{% for k,v
+      in obj.attributes.items() %}{% if (k.endswith(''-Error'') or k in [''error'',''message'',''error_message'',''description''])
+      and v and v|string not in ns.msg %}{% set ns.msg = ns.msg + [v|string] %}{% endif %}{% endfor %}{% endif %}{%
+      endif %}{% if ns.msg %}{{ ns.msg | join(''
+
+      '') }}{% elif is_state(''binary_sensor.imp05_error'',''on'') or is_state(''sensor.imp05_print_state'',''error'')
+      %}A impressora informou um erro, mas não forneceu a descrição. Consulte a tela da impressora.{% elif states(''binary_sensor.imp05_error'')
+      in [''unknown'',''unavailable''] %}Sem comunicação com o diagnóstico.{% else %}Sem erros{% endif %}{% endset
+      %}{{ texto | trim | truncate(250,true,''…'') }}'
+    attributes:
+      descricao: '{% set ns = namespace(msg=[]) %}{% if is_state(''binary_sensor.imp05_error'',''on'') %}{% set
+        obj = states[''binary_sensor.imp05_error''] %}{% if obj is defined and obj is not none %}{% for k,v in obj.attributes.items()
+        %}{% if (k.endswith(''-Error'') or k in [''error'',''message'',''error_message'',''description'']) and v
+        and v|string not in ns.msg %}{% set ns.msg = ns.msg + [v|string] %}{% endif %}{% endfor %}{% endif %}{%
+        endif %}{% if ns.msg %}{{ ns.msg | join(''
+
+        '') }}{% elif is_state(''binary_sensor.imp05_error'',''on'') or is_state(''sensor.imp05_print_state'',''error'')
+        %}A impressora informou um erro, mas não forneceu a descrição. Consulte a tela da impressora.{% elif states(''binary_sensor.imp05_error'')
+        in [''unknown'',''unavailable''] %}Sem comunicação com o diagnóstico.{% else %}Sem erros{% endif %}'
+      ativo: '{{ is_state(''binary_sensor.imp05_error'',''on'') or is_state(''sensor.imp05_print_state'',''error'')
+        }}'
+    icon: mdi:alert-circle-outline
+script:
+  imp01_painel_resume:
+    alias: Imp01 • Continuar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp01_a1_dispositivo_exemplo_1_print_status'') in [''pause'', ''paused''] }}'
+    - action: button.press
+      target:
+        entity_id: button.imp01_a1_dispositivo_exemplo_1_resume
+  imp01_painel_pause:
+    alias: Imp01 • Pausar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp01_a1_dispositivo_exemplo_1_print_status'') in [''running'', ''printing'']
+        }}'
+    - action: button.press
+      target:
+        entity_id: button.imp01_a1_dispositivo_exemplo_1_pause
+  imp01_painel_stop:
+    alias: Imp01 • Cancelar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp01_a1_dispositivo_exemplo_1_print_status'') in [''running'', ''printing'',
+        ''pause'', ''paused'', ''prepare'', ''preparing'', ''slicing''] }}'
+    - action: button.press
+      target:
+        entity_id: button.imp01_a1_dispositivo_exemplo_1_stop
+  imp02_painel_resume:
+    alias: Imp02 • Continuar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp02_a1_dispositivo_exemplo_2_print_status'') in [''pause'', ''paused''] }}'
+    - action: button.press
+      target:
+        entity_id: button.imp02_a1_dispositivo_exemplo_2_resume
+  imp02_painel_pause:
+    alias: Imp02 • Pausar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp02_a1_dispositivo_exemplo_2_print_status'') in [''running'', ''printing'']
+        }}'
+    - action: button.press
+      target:
+        entity_id: button.imp02_a1_dispositivo_exemplo_2_pause
+  imp02_painel_stop:
+    alias: Imp02 • Cancelar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp02_a1_dispositivo_exemplo_2_print_status'') in [''running'', ''printing'',
+        ''pause'', ''paused'', ''prepare'', ''preparing'', ''slicing''] }}'
+    - action: button.press
+      target:
+        entity_id: button.imp02_a1_dispositivo_exemplo_2_stop
+  imp03_painel_resume:
+    alias: Imp03 • Continuar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp03_a1_dispositivo_exemplo_3_print_status'') in [''pause'', ''paused''] }}'
+    - action: button.press
+      target:
+        entity_id: button.imp03_a1_dispositivo_exemplo_3_resume
+  imp03_painel_pause:
+    alias: Imp03 • Pausar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp03_a1_dispositivo_exemplo_3_print_status'') in [''running'', ''printing'']
+        }}'
+    - action: button.press
+      target:
+        entity_id: button.imp03_a1_dispositivo_exemplo_3_pause
+  imp03_painel_stop:
+    alias: Imp03 • Cancelar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp03_a1_dispositivo_exemplo_3_print_status'') in [''running'', ''printing'',
+        ''pause'', ''paused'', ''prepare'', ''preparing'', ''slicing''] }}'
+    - action: button.press
+      target:
+        entity_id: button.imp03_a1_dispositivo_exemplo_3_stop
+  imp04_painel_resume:
+    alias: Imp04 • Continuar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp04_a1_dispositivo_exemplo_4_print_status'') in [''pause'', ''paused''] }}'
+    - action: button.press
+      target:
+        entity_id: button.imp04_a1_dispositivo_exemplo_4_resume
+  imp04_painel_pause:
+    alias: Imp04 • Pausar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp04_a1_dispositivo_exemplo_4_print_status'') in [''running'', ''printing'']
+        }}'
+    - action: button.press
+      target:
+        entity_id: button.imp04_a1_dispositivo_exemplo_4_pause
+  imp04_painel_stop:
+    alias: Imp04 • Cancelar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp04_a1_dispositivo_exemplo_4_print_status'') in [''running'', ''printing'',
+        ''pause'', ''paused'', ''prepare'', ''preparing'', ''slicing''] }}'
+    - action: button.press
+      target:
+        entity_id: button.imp04_a1_dispositivo_exemplo_4_stop
+  imp05_painel_resume:
+    alias: Imp05 • Continuar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp05_print_state'') in [''pause'', ''paused''] }}'
+    - action: rest_command.imp05_painel_resume
+  imp05_painel_pause:
+    alias: Imp05 • Pausar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp05_print_state'') in [''running'', ''printing''] }}'
+    - action: rest_command.imp05_painel_pause
+  imp05_painel_stop:
+    alias: Imp05 • Cancelar impressão
+    mode: single
+    sequence:
+    - condition: template
+      value_template: '{{ states(''sensor.imp05_print_state'') in [''running'', ''printing'', ''pause'', ''paused'',
+        ''prepare'', ''preparing'', ''slicing''] }}'
+    - action: rest_command.imp05_painel_cancel
+rest_command:
+  imp05_painel_resume:
+    url: !secret moonraker_url_resume
+    method: POST
+    timeout: 15
+  imp05_painel_pause:
+    url: !secret moonraker_url_pause
+    method: POST
+    timeout: 15
+  imp05_painel_cancel:
+    url: !secret moonraker_url_cancel
+    method: POST
+    timeout: 15

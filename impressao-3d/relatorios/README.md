@@ -56,3 +56,22 @@ Bambu A1 (IMP01–IMP04): `sensor.impNN_a1_print_status`, `binary_sensor.*_onlin
 3. Habilite [packages](https://www.home-assistant.io/docs/configuration/packages/) e copie o arquivo para a pasta de packages. Valide a configuração, reinicie e confira sensor.r3d_imp01_controle em Estados. Mantenha o Recorder ativo para as entidades r3d.
 4. Instale [ApexCharts Card](https://github.com/RomRider/apexcharts-card) e [History Explorer Card v2](https://github.com/christoftaylor/history-explorer-card-v2). Crie um painel vazio, abra o editor de configuração bruta e cole [o YAML completo](dashboards/dashboard_relatorios_3d.yaml).
 5. Durante uma impressão, confira se o equipamento muda para imprimindo, se a linha do tempo acompanha a mudança e se o contador de horas avança. Se um cartão personalizado não carregar, confira seu recurso de frontend e atualize o navegador.
+
+## Funcionamento e integração
+
+Acumule tempo por estado e impressora, excluindo intervalos sem dados do denominador. Compare a ocupação ponderada da frota com os tempos individuais.
+
+**Tecnologias:** Recorder, history_stats, ApexCharts Card, History Explorer Card.
+
+## Verificação funcional
+
+Comparar horas produzindo, ociosidade e ocorrências por equipamento e na frota.
+
+## Componentes da implementação de origem
+
+| Arquivo lógico | Componentes |
+|---|---|
+| `dashboard_relatorios_3d.yaml` | views, history-explorer-card, apexcharts-card, tempo |
+| `relatorios.yaml` | input_select, template, sensor, input_number |
+
+[Acompanhar a solução no GitHub](https://github.com/lostopdjne/CamplesiTEC/issues/22)

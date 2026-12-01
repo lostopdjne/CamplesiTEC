@@ -1,0 +1,3 @@
+# Imagem base oficial do HA (Alpine). Só aarch64 (Raspberry Pi 4 do Home Assistant).
+build_from:
+  aarch64: ghcr.io/home-assistant/aarch64-base:3.22

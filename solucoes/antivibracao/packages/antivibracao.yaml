@@ -1,0 +1,666 @@
+
+
+input_boolean:
+  antivibracao_3d_habilitado:
+    name: Impressoras 3D - Antivibracao IMP1/IMP2
+    icon: mdi:vibrate-off
+
+  antivibracao_3d_considerar_imp3:
+    name: Antivibracao - Considerar IMP3?
+    icon: mdi:printer-3d-nozzle-alert-outline
+
+
+  antivibracao_3d_debug_operador_a:
+    name: Notificar pausa AntiVibracao - operador_a
+    icon: mdi:bug-outline
+  antivibracao_3d_debug_operador_b:
+    name: Notificar pausa AntiVibracao - operador_b
+    icon: mdi:bug-outline
+input_select:
+
+  antivibracao_3d_reserva:
+    name: Impressoras 3D - Antivibracao - Reserva
+    icon: mdi:lock-clock
+    options:
+    - livre
+    - pendente_imp1
+    - pendente_imp2
+    - pausada_imp1
+    - pausada_imp2
+    - liberando_imp1
+    - liberando_imp2
+    - dispensada_imp1
+    - dispensada_imp2
+    - falha_imp1
+    - falha_imp2
+
+  antivibracao_3d_reserva_23:
+    name: Impressoras 3D - Antivibracao - Reserva IMP2/IMP3
+    icon: mdi:lock-clock
+    options:
+    - livre
+    - pendente_imp2
+    - pendente_imp3
+    - pausada_imp2
+    - pausada_imp3
+    - liberando_imp2
+    - liberando_imp3
+    - dispensada_imp2
+    - dispensada_imp3
+    - falha_imp2
+    - falha_imp3
+input_datetime:
+  antivibracao_3d_referencia:
+    name: Impressoras 3D - Antivibracao - Inicio da reserva
+    has_date: true
+    has_time: true
+    icon: mdi:clock-start
+  antivibracao_3d_referencia_23:
+    name: Impressoras 3D - Antivibracao - Inicio da reserva IMP2/IMP3
+    has_date: true
+    has_time: true
+    icon: mdi:clock-start
+
+script:
+
+  antivibracao_3d_debug:
+    alias: Impressoras 3D - Antivibracao - Aviso de debug
+    mode: parallel
+    max: 10
+    fields:
+      titulo:
+        description: Título do aviso
+        required: true
+      mensagem:
+        description: Texto do aviso (o que aconteceu e por quê)
+        required: true
+    sequence:
+    - variables:
+        tag_unica: '{{ ''antivibracao_3d_debug_'' ~ (now().timestamp() * 1000) | int }}'
+    - repeat:
+        for_each:
+        - operador_a
+        - operador_b
+        sequence:
+        - if:
+          - condition: template
+            value_template: '{{ is_state(''input_boolean.antivibracao_3d_debug_'' ~ repeat.item, ''on'') }}'
+          then:
+          - action: script.notificacoes_3d_enviar
+            continue_on_error: true
+            data:
+              categoria: antivibracao
+              titulo: '{{ titulo }}'
+              mensagem: '{{ mensagem }}'
+              destinatario: '{{ repeat.item }}'
+              dados:
+                tag: '{{ tag_unica }}'
+                group: impressoras_3d
+
+
+  antivibracao_3d_par:
+    alias: Impressoras 3D - Antivibracao - Avaliar par
+    mode: queued
+    max: 20
+    fields:
+      par:
+        description: "'12' (IMP1×IMP2) ou '23' (IMP2×IMP3)"
+        required: true
+      pode_pausar:
+        description: false = só conclui ciclos em andamento, sem novas pausas
+        required: false
+    sequence:
+
+    - variables:
+
+        par_12: '{{ (par | string | trim) == ''12'' }}'
+        par_valido: '{{ (par | string | trim) in [''12'', ''23''] }}'
+        pausar_permitido: '{{ pode_pausar | default(true) | bool(true) }}'
+        ids:
+          imp1: imp01_a1_dispositivo_exemplo_1
+          imp2: imp02_a1_dispositivo_exemplo_2
+          imp3: imp03_a1_dispositivo_exemplo_3
+        cmd_pause:
+          imp1: script.imp01_painel_pause
+          imp2: script.imp02_painel_pause
+          imp3: script.imp03_painel_pause
+        cmd_resume:
+          imp1: script.imp01_painel_resume
+          imp2: script.imp02_painel_resume
+          imp3: script.imp03_painel_resume
+        a: '{{ ''imp1'' if par_12 | bool(false) else ''imp2'' }}'
+        b: '{{ ''imp2'' if par_12 | bool(false) else ''imp3'' }}'
+        res_ent: '{{ ''input_select.antivibracao_3d_reserva'' if par_12 | bool(false) else ''input_select.antivibracao_3d_reserva_23''
+          }}'
+        ref_ent: '{{ ''input_datetime.antivibracao_3d_referencia'' if par_12 | bool(false) else ''input_datetime.antivibracao_3d_referencia_23''
+          }}'
+
+        outra_res: '{{ ''input_select.antivibracao_3d_reserva_23'' if par_12 | bool(false) else ''input_select.antivibracao_3d_reserva''
+          }}'
+
+        etapas_preparo:
+        - heatbed_preheating
+        - heatbed_stabilizing
+        - waiting_for_heatbed_temperature
+        - preparing_hotend
+        - heating_hotend
+        - preparing_ams
+        - homing_toolhead
+        - cleaning_nozzle_tip
+        - auto_bed_leveling
+        - calibrating_extrusion
+        - calibrating_extrusion_flow
+        - calibrating_motor_noise
+        - motor_noise_showoff
+        - sweeping_xy_mech_mode
+        - print_calibration_lines
+        - pre_extrusion_before_printing
+        - checking_extruder_temperature
+        - calibrating_micro_lidar
+        - measuring_surface
+        - identifying_build_plate_type
+        - scanning_bed_surface
+        - filament_loading
+        - changing_filament
+        - filament_unloading
+        reserva_presa_segundos: 180
+        liberacao_outro_estado_segundos: 300
+
+    - if:
+      - condition: template
+        value_template: '{{ not par_valido | bool(false) }}'
+      then:
+      - stop: Parametro par invalido; nenhuma acao.
+    - variables:
+        sa: '{{ ''sensor.'' ~ ids[a] ~ ''_print_status'' }}'
+        sb: '{{ ''sensor.'' ~ ids[b] ~ ''_print_status'' }}'
+        la: '{{ ''sensor.'' ~ ids[a] ~ ''_current_layer'' }}'
+        lb: '{{ ''sensor.'' ~ ids[b] ~ ''_current_layer'' }}'
+        sta: '{{ ''sensor.'' ~ ids[a] ~ ''_current_stage'' }}'
+        stb: '{{ ''sensor.'' ~ ids[b] ~ ''_current_stage'' }}'
+        reserva: '{{ states(res_ent) }}'
+        reserva_outra: '{{ states(outra_res) }}'
+
+        idade_reserva: >-
+          {% set r = states(ref_ent) %}
+          {{ (as_timestamp(now()) - as_timestamp(r, 0)) | int(999999)
+             if r not in ['unknown','unavailable',''] else 999999 }}
+
+    - variables:
+        preparo_a: >-
+          {% set status = states(sa) %}
+          {% set camada = states(la) %}
+          {% set obj = states[sa] %}
+          {% set inicio_recente = obj is not none and
+               (as_timestamp(now()) - as_timestamp(obj.last_changed, 0)) <= 900 %}
+          {{ status in ['prepare','preparing'] or
+             (status in ['running','printing'] and
+               ((is_number(camada) and camada | float(999) < 1) or
+                (states(sta) in etapas_preparo and inicio_recente))) }}
+        preparo_b: >-
+          {% set status = states(sb) %}
+          {% set camada = states(lb) %}
+          {% set obj = states[sb] %}
+          {% set inicio_recente = obj is not none and
+               (as_timestamp(now()) - as_timestamp(obj.last_changed, 0)) <= 900 %}
+          {{ status in ['prepare','preparing'] or
+             (status in ['running','printing'] and
+               ((is_number(camada) and camada | float(999) < 1) or
+                (states(stb) in etapas_preparo and inicio_recente))) }}
+
+        resumo_a: '{{ ''status '' ~ states(sa) ~ '', camada '' ~ states(la) ~ '', etapa '' ~ states(sta) | replace(''_'','' '') }}'
+        resumo_b: '{{ ''status '' ~ states(sb) ~ '', camada '' ~ states(lb) ~ '', etapa '' ~ states(stb) | replace(''_'','' '') }}'
+
+        alvo_res: '{{ reserva.split(''_'')[-1] if reserva not in [''livre'',''unknown'',''unavailable''] else '''' }}'
+    - variables:
+        ini_res: '{{ (b if alvo_res == a else a) if alvo_res else '''' }}'
+        st_alvo_res: '{{ (''sensor.'' ~ ids[alvo_res] ~ ''_print_status'') if alvo_res else '''' }}'
+    - variables:
+        preparo_ini_res: '{{ (preparo_b if ini_res == b else preparo_a) | bool(false) if ini_res else false }}'
+        resumo_ini_res: >-
+          {% if ini_res %}{% set i = ids[ini_res] %}status {{ states('sensor.' ~ i ~ '_print_status') }}, camada {{
+          states('sensor.' ~ i ~ '_current_layer') }}, etapa {{ states('sensor.' ~ i ~ '_current_stage') | replace('_',' ') }}{% endif %}
+
+    - if:
+      - condition: template
+        value_template: '{{ reserva.startswith(''falha_'') and states(st_alvo_res) in [''pause'',''paused''] }}'
+      then:
+      - action: input_select.select_option
+        target:
+          entity_id: '{{ res_ent }}'
+        data:
+          option: '{{ ''pausada_'' ~ alvo_res }}'
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: antivibracao_3d_pausa_falhou
+      - action: script.antivibracao_3d_debug
+        continue_on_error: true
+        data:
+          titulo: '⏸️ Antivibração: {{ alvo_res | upper }} pausada (confirmação atrasada)'
+          mensagem: '{{ alvo_res | upper }} confirmou a pausa depois dos 15 s. Motivo: {{ ini_res | upper }} na camada 0
+            ({{ resumo_ini_res }}). Volta quando ela chegar à camada 1 ou parar.'
+      - stop: Pausa confirmada com atraso; reserva assumida como pausada.
+
+    - if:
+      - condition: template
+        value_template: '{{ (reserva.startswith(''dispensada_'') or reserva.startswith(''falha_'')) and not preparo_ini_res
+          | bool(false) }}'
+      then:
+      - action: input_select.select_option
+        target:
+          entity_id: '{{ res_ent }}'
+        data:
+          option: livre
+      - stop: Preparacao anterior encerrada; par rearmado.
+    - if:
+      - condition: template
+        value_template: '{{ reserva.startswith(''dispensada_'') or reserva.startswith(''falha_'') }}'
+      then:
+      - stop: Bloqueio do ciclo atual; nao repetir PAUSE.
+
+    - if:
+      - condition: template
+        value_template: '{{ reserva.startswith(''liberando_'') and states(st_alvo_res) in [''running'',''printing'',''idle'',''finish'',''failed'']
+          }}'
+      then:
+      - action: input_select.select_option
+        target:
+          entity_id: '{{ res_ent }}'
+        data:
+          option: '{{ (''dispensada_'' ~ alvo_res) if states(st_alvo_res) in [''running'',''printing''] and preparo_ini_res
+            | bool(false) else ''livre'' }}'
+      - action: script.antivibracao_3d_debug
+        continue_on_error: true
+        data:
+          titulo: '▶️ Antivibração: {{ alvo_res | upper }} voltou ({{ states(st_alvo_res) }})'
+          mensagem: 'O RESUME não tinha sido confirmado em 45 s, mas agora {{ alvo_res | upper }} está {{ states(st_alvo_res)
+            }} (atraso ou retomada manual). Reserva liberada.'
+      - stop: Retomada confirmada ou manual; nenhuma nova pausa neste ciclo.
+
+    - if:
+      - condition: template
+        value_template: '{{ reserva.startswith(''pendente_'') and idade_reserva | int(0) >= reserva_presa_segundos }}'
+      then:
+      - action: input_select.select_option
+        target:
+          entity_id: '{{ res_ent }}'
+        data:
+          option: '{{ (''pausada_'' if states(st_alvo_res) in [''pause'',''paused''] else ''falha_'') ~ alvo_res }}'
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: antivibracao_3d_pausa_incerta
+      - action: script.antivibracao_3d_debug
+        continue_on_error: true
+        data:
+          titulo: '🔧 Antivibração: reserva presa resolvida ({{ alvo_res | upper }})'
+          mensagem: 'Reserva pendente há mais de 3 min (execução interrompida, p.ex. reinício). {{ alvo_res | upper }} está
+            {{ states(st_alvo_res) }}: {{ ''assumida como pausada pela automação; volta quando '' ~ ini_res | upper ~ '' chegar à camada 1 ou parar''
+            if states(st_alvo_res) in [''pause'',''paused''] else ''marcada como falha, sem novo comando'' }}.'
+      - stop: Reserva pendente presa resolvida sem novo comando.
+    - if:
+      - condition: template
+        value_template: '{{ reserva.startswith(''liberando_'') and idade_reserva | int(0) >= reserva_presa_segundos }}'
+      then:
+      - action: persistent_notification.create
+        data:
+          notification_id: antivibracao_3d_retomada_pendente
+          title: Impressoras 3D - retomada nao confirmada
+          message: '{{ alvo_res | upper }} continua pausada apos o RESUME do antivibracao. Retome manualmente; a reserva
+            sera liberada sozinha quando ela voltar a imprimir.'
+      - stop: Liberando preso; aguardando retomada manual.
+    - if:
+      - condition: template
+        value_template: '{{ reserva.startswith(''pendente_'') or reserva.startswith(''liberando_'') }}'
+      then:
+      - stop: Reserva transitoria recente; aguardar.
+
+    - if:
+      - condition: template
+        value_template: '{{ reserva.startswith(''pausada_'') }}'
+      then:
+      - variables:
+          alvo: '{{ alvo_res }}'
+          ini: '{{ ini_res }}'
+          status_pausada: '{{ st_alvo_res }}'
+          status_iniciadora: '{{ ''sensor.'' ~ ids[ini_res] ~ ''_print_status'' }}'
+          layer_iniciadora: '{{ ''sensor.'' ~ ids[ini_res] ~ ''_current_layer'' }}'
+          erro_pausada: '{{ ''binary_sensor.'' ~ ids[alvo_res] ~ ''_print_error'' }}'
+          hms_pausada: '{{ ''binary_sensor.'' ~ ids[alvo_res] ~ ''_hms_errors'' }}'
+          comando_resume: '{{ cmd_resume[alvo_res] }}'
+
+      - if:
+        - condition: template
+          value_template: '{{ states(status_pausada) in [''running'',''printing'',''idle'',''finish'',''failed''] }}'
+        then:
+        - action: input_select.select_option
+          target:
+            entity_id: '{{ res_ent }}'
+          data:
+            option: '{{ (''dispensada_'' ~ alvo) if states(status_pausada) in [''running'',''printing''] and preparo_ini_res
+              | bool(false) else ''livre'' }}'
+        - action: script.antivibracao_3d_debug
+          continue_on_error: true
+          data:
+            titulo: '✋ Antivibração: {{ alvo | upper }} retomada/parada fora da automação'
+            mensagem: '{{ alvo | upper }} estava pausada pelo antivibração (par {{ ini | upper }}×{{ alvo | upper }}) e agora
+              está {{ states(status_pausada) }} sem RESUME deste par. {{ ''Não será pausada de novo neste ciclo.'' if states(status_pausada)
+              in [''running'',''printing''] else ''Reserva liberada.'' }}'
+        - action: persistent_notification.dismiss
+          data:
+            notification_id: antivibracao_3d_retomada_bloqueada
+        - stop: Retomada manual respeitada; nao pausar novamente neste ciclo.
+      - if:
+        - condition: template
+          value_template: '{{ states(''input_select.energia_3d_fase'') in [''queda'',''aguardando'',''retomando'',''mantidas'']
+            }}'
+        then:
+        - stop: Gerenciador de energia ativo; nao retomar via antivibracao.
+
+      - variables:
+          atualizacao_layer_nova: >-
+            {% set obj = states[layer_iniciadora] %}
+            {% set ref = states(ref_ent) %}
+            {{ obj is not none and obj.state not in ['unknown','unavailable']
+               and is_number(obj.state) and (obj.state | float(0)) >= 1
+               and ref not in ['unknown','unavailable','']
+               and as_timestamp(obj.last_changed, 0) > as_timestamp(ref, 0) }}
+          liberada_por_camada: '{{ states(status_iniciadora) in [''running'',''printing''] and atualizacao_layer_nova | bool(false)
+            }}'
+          liberada_por_fim: '{{ states(status_iniciadora) in [''idle'',''finish'',''failed''] }}'
+          liberada_por_estado_outro: >-
+            {% set obj = states[status_iniciadora] %}
+            {% set st = states(status_iniciadora) %}
+            {{ st not in ['prepare','preparing','running','printing','pause','paused','idle','finish','failed']
+               and (obj is none or (as_timestamp(now()) - as_timestamp(obj.last_changed, 0)) >= liberacao_outro_estado_segundos) }}
+          motivo_liberacao: >-
+            {{ ini | upper }} {{ 'chegou à camada ' ~ states(layer_iniciadora) if liberada_por_camada | bool(false)
+               else 'parou (' ~ states(status_iniciadora) ~ ')' if liberada_por_fim | bool(false)
+               else 'está há 5 min ou mais em ' ~ states(status_iniciadora) }}
+      - if:
+        - condition: template
+          value_template: '{{ not (liberada_por_camada | bool(false) or liberada_por_fim | bool(false) or liberada_por_estado_outro
+            | bool(false)) }}'
+        then:
+        - stop: A iniciadora ainda esta na camada 0 ou sua situacao e incerta.
+
+
+      - if:
+        - condition: template
+          value_template: '{{ alvo == ''imp2'' and reserva_outra in [''pendente_imp2'',''pausada_imp2''] }}'
+        then:
+        - action: input_select.select_option
+          target:
+            entity_id: '{{ res_ent }}'
+          data:
+            option: livre
+        - action: script.antivibracao_3d_debug
+          continue_on_error: true
+          data:
+            titulo: '⏸️ Antivibração: IMP2 continua pausada'
+            mensagem: '{{ motivo_liberacao }}, mas a IMP2 continua pausada porque o outro par ainda a segura ({{ ''IMP3''
+              if par_12 | bool(false) else ''IMP1'' }} na camada 0). RESUME quando ela também liberar.'
+        - stop: IMP2 mantida pausada pelo outro par; reserva deste par liberada.
+      - if:
+        - condition: template
+          value_template: '{{ states(status_pausada) not in [''pause'',''paused''] }}'
+        then:
+        - stop: Retomada bloqueada por pausa nao confirmada.
+
+      - variables:
+          diag_inseguro: >-
+            {% set ref = as_timestamp(states(ref_ent), 0) %}
+            {% set e = states[erro_pausada] %}
+            {% set h = states[hms_pausada] %}
+            {{ e is none or h is none
+               or e.state in ['unknown','unavailable'] or h.state in ['unknown','unavailable']
+               or (e.state == 'on' and as_timestamp(e.last_changed, 0) > ref)
+               or (h.state == 'on' and as_timestamp(h.last_changed, 0) > ref) }}
+      - if:
+        - condition: template
+          value_template: '{{ diag_inseguro | bool(true) }}'
+        then:
+
+        - action: persistent_notification.create
+          data:
+            notification_id: antivibracao_3d_retomada_bloqueada
+            title: Impressoras 3D - retomada bloqueada
+            message: '{{ alvo | upper }} continua pausada: {{ motivo_liberacao }}, mas há erro/HMS novo ou sensor indisponível
+              na {{ alvo | upper }} (print_error {{ states(erro_pausada) }} {{ state_attr(erro_pausada, ''code'') or '''' }},
+              HMS {{ states(hms_pausada) }}). Confira a máquina e retome manualmente.'
+        - stop: Retomada bloqueada por diagnostico inseguro surgido durante a pausa.
+      - action: input_select.select_option
+        target:
+          entity_id: '{{ res_ent }}'
+        data:
+          option: '{{ ''liberando_'' ~ alvo }}'
+      - action: '{{ comando_resume }}'
+        continue_on_error: true
+      - wait_template: '{{ states(status_pausada) in [''running'',''printing''] }}'
+        timeout: 00:00:45
+        continue_on_timeout: true
+      - if:
+        - condition: template
+          value_template: '{{ states(status_pausada) in [''running'',''printing''] }}'
+        then:
+        - action: input_select.select_option
+          target:
+            entity_id: '{{ res_ent }}'
+          data:
+            option: livre
+        - action: persistent_notification.dismiss
+          data:
+            notification_id: antivibracao_3d_retomada_pendente
+        - action: persistent_notification.dismiss
+          data:
+            notification_id: antivibracao_3d_retomada_bloqueada
+        - action: script.antivibracao_3d_debug
+          continue_on_error: true
+          data:
+            titulo: '▶️ Antivibração: {{ alvo | upper }} retomada'
+            mensagem: '{{ alvo | upper }} recebeu RESUME e voltou a imprimir. Motivo: {{ motivo_liberacao }}.'
+        - stop: Retomada confirmada; reserva liberada.
+      - repeat:
+          for_each:
+          - operador_b
+          - operador_a
+          sequence:
+          - action: script.notificacoes_3d_enviar
+            continue_on_error: true
+            data:
+              categoria: antivibracao
+              titulo: ⚠️ Impressoras 3D - Retomada nao confirmada
+              mensagem: 'Antivibracao: foi enviado um unico RESUME para {{ alvo | upper }}, mas nao houve confirmacao
+                de impressao em 45 segundos. Estado atual: {{ states(status_pausada) }}. Confira a maquina e, se necessario,
+                retome manualmente.'
+              destinatario: '{{ repeat.item }}'
+              dados:
+                tag: antivibracao_3d_retomada
+                group: impressoras_3d
+                priority: high
+      - action: persistent_notification.create
+        data:
+          notification_id: antivibracao_3d_retomada_pendente
+          title: Impressoras 3D - retomada nao confirmada
+          message: '{{ alvo | upper }} nao confirmou impressao 45 s apos um unico RESUME. Estado: {{ states(status_pausada)
+            }}. Retome manualmente; a reserva sera liberada sozinha quando ela voltar a imprimir.'
+      - stop: Resume nao confirmado; NAO enviar segunda tentativa.
+
+    - condition: template
+      value_template: '{{ reserva == ''livre'' and pausar_permitido | bool(true)
+        and is_state(''input_boolean.antivibracao_3d_habilitado'',''on'')
+        and states(''input_select.energia_3d_fase'') not in [''queda'',''aguardando'',''retomando'',''mantidas''] }}'
+
+    - variables:
+        adotar: >-
+          {{ reserva_outra == 'pausada_imp2' and
+             ((a == 'imp2' and preparo_b | bool(false) and not preparo_a | bool(false) and states(sa) in ['pause','paused']) or
+              (b == 'imp2' and preparo_a | bool(false) and not preparo_b | bool(false) and states(sb) in ['pause','paused'])) }}
+        ini_adotar: '{{ b if a == ''imp2'' else a }}'
+    - if:
+      - condition: template
+        value_template: '{{ adotar | bool(false) }}'
+      then:
+      - action: input_select.select_option
+        target:
+          entity_id: '{{ res_ent }}'
+        data:
+          option: pausada_imp2
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: '{{ ref_ent }}'
+        data:
+          timestamp: '{{ now().timestamp() }}'
+      - action: script.antivibracao_3d_debug
+        continue_on_error: true
+        data:
+          titulo: '⏸️ Antivibração: IMP2 também segura por {{ ini_adotar | upper }}'
+          mensagem: 'IMP2 já estava pausada pelo outro par e agora {{ ini_adotar | upper }} também está na camada 0
+            ({{ resumo_a if ini_adotar == a else resumo_b }}). A IMP2 só volta quando as duas liberarem.'
+      - stop: Pausa da IMP2 adotada pelo segundo par.
+    - variables:
+        preparar_b: '{{ preparo_b | bool(false) and states(sa) in [''running'',''printing''] and not preparo_a | bool(false)
+          }}'
+        preparar_a: '{{ preparo_a | bool(false) and states(sb) in [''running'',''printing''] and not preparo_b | bool(false)
+          }}'
+    - condition: template
+      value_template: '{{ preparar_b | bool(false) or preparar_a | bool(false) }}'
+    - variables:
+        alvo: '{{ a if preparar_b | bool(false) else b }}'
+        ini: '{{ b if preparar_b | bool(false) else a }}'
+    - variables:
+        status_pausada: '{{ ''sensor.'' ~ ids[alvo] ~ ''_print_status'' }}'
+        comando_pause: '{{ cmd_pause[alvo] }}'
+        resumo_ini: '{{ resumo_b if ini == b else resumo_a }}'
+    - action: input_select.select_option
+      target:
+        entity_id: '{{ res_ent }}'
+      data:
+        option: '{{ ''pendente_'' ~ alvo }}'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: '{{ ref_ent }}'
+      data:
+        timestamp: '{{ now().timestamp() }}'
+    - if:
+      - condition: template
+        value_template: '{{ states(status_pausada) in [''running'',''printing''] }}'
+      then:
+      - action: '{{ comando_pause }}'
+        continue_on_error: true
+      - wait_template: '{{ states(status_pausada) in [''pause'',''paused''] }}'
+        timeout: 00:00:15
+        continue_on_timeout: true
+    - if:
+      - condition: template
+        value_template: '{{ states(status_pausada) in [''pause'',''paused''] }}'
+      then:
+      - action: input_select.select_option
+        target:
+          entity_id: '{{ res_ent }}'
+        data:
+          option: '{{ ''pausada_'' ~ alvo }}'
+      - action: script.antivibracao_3d_debug
+        continue_on_error: true
+        data:
+          titulo: '⏸️ Antivibração: {{ alvo | upper }} pausada'
+          mensagem: '{{ alvo | upper }} foi pausada. Motivo: {{ ini | upper }} na camada 0 ({{ resumo_ini }}). Volta quando
+            ela chegar à camada 1, parar ou ficar 5 min em estado desconhecido.'
+      - stop: Pausa confirmada; aguardar camada >= 1 da iniciadora.
+    - if:
+      - condition: template
+        value_template: '{{ states(status_pausada) in [''running'',''printing'',''idle'',''finish'',''failed''] }}'
+      then:
+
+      - action: input_select.select_option
+        target:
+          entity_id: '{{ res_ent }}'
+        data:
+          option: '{{ ''falha_'' ~ alvo }}'
+      else:
+
+      - action: persistent_notification.create
+        data:
+          notification_id: antivibracao_3d_pausa_incerta
+          title: Impressoras 3D - estado incerto apos PAUSE
+          message: '{{ alvo | upper }} sem confirmacao segura apos 15 segundos. A reserva sera reavaliada automaticamente
+            em 3 minutos, sem novo comando.'
+    - repeat:
+        for_each:
+        - operador_b
+        - operador_a
+        sequence:
+        - action: script.notificacoes_3d_enviar
+          continue_on_error: true
+          data:
+            categoria: antivibracao
+            titulo: ⚠️ Impressoras 3D - Pausa nao confirmada
+            mensagem: 'Antivibracao: foi solicitada pausa de {{ alvo | upper }} ({{ ini | upper }} na camada 0), mas a
+              confirmacao nao chegou em 15 segundos. Estado: {{ states(status_pausada) }}. Sem nova tentativa automatica.'
+            destinatario: '{{ repeat.item }}'
+            dados:
+              tag: antivibracao_3d_pausa
+              group: impressoras_3d
+              priority: high
+    - action: persistent_notification.create
+      data:
+        notification_id: antivibracao_3d_pausa_falhou
+        title: Impressoras 3D - pausa nao confirmada
+        message: Nao houve confirmacao de PAUSE para {{ alvo | upper }} em 15 s. Sem nova tentativa automatica; se a
+          pausa chegar depois, a retomada sera feita normalmente.
+
+automation:
+- id: impressoras_3d_antivibracao_v1
+
+  alias: Impressoras 3D - IMP1/IMP2 - Intertravamento antivibracao
+  description: V6.2. Pares vizinhos IMP1×IMP2 (sempre) e IMP2×IMP3 (se "Considerar IMP3?" ligado). A1 na camada 0 pausa
+    a vizinha que imprime; retoma com camada >= 1, parada ou 5 min em estado desconhecido. IMP2 só volta quando os dois
+    pares liberarem. Lógica em script.antivibracao_3d_par.
+  mode: queued
+  max: 20
+  max_exceeded: warning
+  triggers:
+  - trigger: state
+    entity_id:
+    - sensor.imp01_a1_dispositivo_exemplo_1_print_status
+    - sensor.imp02_a1_dispositivo_exemplo_2_print_status
+    - sensor.imp03_a1_dispositivo_exemplo_3_print_status
+    - sensor.imp01_a1_dispositivo_exemplo_1_current_layer
+    - sensor.imp02_a1_dispositivo_exemplo_2_current_layer
+    - sensor.imp03_a1_dispositivo_exemplo_3_current_layer
+    - sensor.imp01_a1_dispositivo_exemplo_1_current_stage
+    - sensor.imp02_a1_dispositivo_exemplo_2_current_stage
+    - sensor.imp03_a1_dispositivo_exemplo_3_current_stage
+    - binary_sensor.imp01_a1_dispositivo_exemplo_1_print_error
+    - binary_sensor.imp02_a1_dispositivo_exemplo_2_print_error
+    - binary_sensor.imp03_a1_dispositivo_exemplo_3_print_error
+    - binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors
+    - binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors
+    - binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors
+    - input_boolean.antivibracao_3d_habilitado
+    - input_boolean.antivibracao_3d_considerar_imp3
+    - input_select.antivibracao_3d_reserva
+    - input_select.antivibracao_3d_reserva_23
+  - trigger: homeassistant
+    event: start
+
+  - trigger: time_pattern
+    minutes: /1
+  actions:
+
+  - action: script.antivibracao_3d_par
+    continue_on_error: true
+    data:
+      par: '12'
+      pode_pausar: true
+
+
+  - if:
+    - condition: template
+      value_template: '{{ is_state(''input_boolean.antivibracao_3d_considerar_imp3'',''on'') or states(''input_select.antivibracao_3d_reserva_23'')
+        not in [''livre'',''unknown'',''unavailable''] }}'
+    then:
+    - action: script.antivibracao_3d_par
+      continue_on_error: true
+      data:
+        par: '23'
+        pode_pausar: '{{ is_state(''input_boolean.antivibracao_3d_considerar_imp3'',''on'') }}'

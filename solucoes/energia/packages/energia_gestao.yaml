@@ -1,0 +1,772 @@
+
+
+input_boolean:
+  energia_3d_alerta_enviado:
+    name: Impressoras 3D - Energia - Alerta dois offline enviado
+    icon: mdi:alert-outline
+input_select:
+  energia_3d_fase:
+    name: Impressoras 3D - Energia - Fase
+    icon: mdi:transmission-tower-off
+    options:
+    - normal
+    - queda
+    - aguardando
+    - retomando
+    - mantidas
+    - concluida
+  energia_3d_etapa:
+    name: Impressoras 3D - Energia - Etapa de retomada
+    options:
+    - '0'
+    - '1'
+    - '2'
+    - '3'
+    icon: mdi:format-list-numbered
+  energia_3d_imp1_reserva:
+    name: Impressoras 3D - Energia - Reserva IMP1
+    icon: mdi:printer-3d
+    options:
+    - livre
+    - pausando
+    - pausada
+    - falha_pausa
+    - retomando
+    - concluida
+    - falha_retomada
+    - manual
+  energia_3d_imp2_reserva:
+    name: Impressoras 3D - Energia - Reserva IMP2
+    icon: mdi:printer-3d
+    options:
+    - livre
+    - pausando
+    - pausada
+    - falha_pausa
+    - retomando
+    - concluida
+    - falha_retomada
+    - manual
+  energia_3d_imp3_reserva:
+    name: Impressoras 3D - Energia - Reserva IMP3
+    icon: mdi:printer-3d
+    options:
+    - livre
+    - pausando
+    - pausada
+    - falha_pausa
+    - retomando
+    - concluida
+    - falha_retomada
+    - manual
+  energia_3d_imp4_reserva:
+    name: Impressoras 3D - Energia - Reserva IMP4
+    icon: mdi:printer-3d
+    options:
+    - livre
+    - pausando
+    - pausada
+    - falha_pausa
+    - retomando
+    - concluida
+    - falha_retomada
+    - manual
+  energia_3d_imp5_reserva:
+    name: Impressoras 3D - Energia - Reserva IMP5
+    icon: mdi:printer-3d
+    options:
+    - livre
+    - pausando
+    - pausada
+    - falha_pausa
+    - retomando
+    - concluida
+    - falha_retomada
+    - manual
+input_datetime:
+  energia_3d_inicio_queda:
+    name: Impressoras 3D - Energia - Inicio da queda
+    has_date: true
+    has_time: true
+  energia_3d_inicio_consulta:
+    name: Impressoras 3D - Energia - Inicio da consulta de retomada
+    has_date: true
+    has_time: true
+  energia_3d_ultima_etapa:
+    name: Impressoras 3D - Energia - Ultima etapa de retomada
+    has_date: true
+    has_time: true
+script:
+  energia_3d_operar_impressora:
+    alias: Impressoras 3D - Energia - Operar impressora
+    description: V1.0. Script generico para PAUSE/RESUME com reserva persistente, um unico comando e feedback de
+      dez segundos. Chamado somente pela automacao desta instalacao.
+    mode: parallel
+    max: 10
+    fields:
+      numero:
+        description: Numero de 1 a 5
+        required: true
+      operacao:
+        description: pause ou resume
+        required: true
+    sequence:
+    - variables:
+        mapa_status:
+          1: sensor.imp01_a1_dispositivo_exemplo_1_print_status
+          2: sensor.imp02_a1_dispositivo_exemplo_2_print_status
+          3: sensor.imp03_a1_dispositivo_exemplo_3_print_status
+          4: sensor.imp04_a1_dispositivo_exemplo_4_print_status
+          5: sensor.imp05_print_state
+        mapa_erros:
+          1:
+          - binary_sensor.imp01_a1_dispositivo_exemplo_1_print_error
+          - binary_sensor.imp01_a1_dispositivo_exemplo_1_hms_errors
+          2:
+          - binary_sensor.imp02_a1_dispositivo_exemplo_2_print_error
+          - binary_sensor.imp02_a1_dispositivo_exemplo_2_hms_errors
+          3:
+          - binary_sensor.imp03_a1_dispositivo_exemplo_3_print_error
+          - binary_sensor.imp03_a1_dispositivo_exemplo_3_hms_errors
+          4:
+          - binary_sensor.imp04_a1_dispositivo_exemplo_4_print_error
+          - binary_sensor.imp04_a1_dispositivo_exemplo_4_hms_errors
+          5:
+          - binary_sensor.imp05_error
+        numero_int: '{{ numero | int(0) }}'
+        acao: '{{ operacao | string | lower }}'
+    - condition: template
+      value_template: '{{ numero_int | int(0) in [1, 2, 3, 4, 5] and acao in [''pause'', ''resume''] }}'
+    - variables:
+        status_ent: '{{ mapa_status[numero_int | int] }}'
+        erros: '{{ mapa_erros[numero_int | int] }}'
+        reserva_ent: '{{ ''input_select.energia_3d_imp'' ~ numero_int ~ ''_reserva'' }}'
+        comando: '{{ ''script.imp0'' ~ numero_int ~ ''_painel_'' ~ acao }}'
+        estado_anterior: '{{ states(reserva_ent) }}'
+    - choose:
+      - conditions:
+        - condition: template
+          value_template: "{{ acao == 'pause' and is_state('input_select.energia_3d_fase','queda')\n   and estado_anterior\
+            \ == 'livre' and states(status_ent) in ['running','printing'] }}"
+        sequence:
+        - action: input_select.select_option
+          target:
+            entity_id: '{{ reserva_ent }}'
+          data:
+            option: pausando
+        - action: '{{ comando }}'
+          continue_on_error: true
+        - wait_template: '{{ states(status_ent) in [''pause'', ''paused''] }}'
+          timeout: 00:00:10
+          continue_on_timeout: true
+        - if:
+          - condition: template
+            value_template: '{{ states(status_ent) in [''pause'', ''paused''] }}'
+          then:
+          - action: input_select.select_option
+            target:
+              entity_id: '{{ reserva_ent }}'
+            data:
+              option: pausada
+          else:
+          - action: input_select.select_option
+            target:
+              entity_id: '{{ reserva_ent }}'
+            data:
+              option: falha_pausa
+          - action: script.notificacoes_3d_enviar
+            continue_on_error: true
+            data:
+              categoria: energia
+              titulo: ⚠️ Energia 3D - PAUSE sem confirmacao
+              mensagem: 'IMP{{ numero_int }} nao confirmou PAUSE em 10 segundos. Estado: {{ states(status_ent) }}.
+                Nao houve repeticao. Verifique a impressora antes de agir.'
+              destinatario: operador_b
+              dados: {}
+          - action: script.notificacoes_3d_enviar
+            continue_on_error: true
+            data:
+              categoria: energia
+              titulo: ⚠️ Energia 3D - PAUSE sem confirmacao
+              mensagem: 'IMP{{ numero_int }} nao confirmou PAUSE em 10 segundos. Estado: {{ states(status_ent) }}.
+                Nao houve repeticao. Verifique a impressora antes de agir.'
+              destinatario: operador_a
+              dados: {}
+      - conditions:
+        - condition: template
+          value_template: "{{ acao == 'resume' and is_state('input_select.energia_3d_fase','retomando')\n   and\
+            \ estado_anterior == 'pausada' and states(status_ent) in ['pause','paused']\n   and ( expand([\n   \
+            \  'sensor.zagonel_operador_a_status',\n     'sensor.zagonel_operador_b_status',\n\
+            \     'sensor.epson_impressora_sala_status',\n     'sensor.robo_jarvis_h50pro_status',\n     'sensor.bomba_hidro_piscina_status',\n\
+            \   ]) | selectattr('state','eq','up') | list | count) >= 5\n   and (expand(erros) | selectattr('state','eq','off')\
+            \ | list | count == erros | count) }}"
+        sequence:
+        - action: input_select.select_option
+          target:
+            entity_id: '{{ reserva_ent }}'
+          data:
+            option: retomando
+        - action: '{{ comando }}'
+          continue_on_error: true
+        - wait_template: '{{ states(status_ent) in [''running'', ''printing''] }}'
+          timeout: 00:00:10
+          continue_on_timeout: true
+        - if:
+          - condition: template
+            value_template: '{{ states(status_ent) in [''running'', ''printing''] }}'
+          then:
+          - action: input_select.select_option
+            target:
+              entity_id: '{{ reserva_ent }}'
+            data:
+              option: concluida
+          else:
+          - action: input_select.select_option
+            target:
+              entity_id: '{{ reserva_ent }}'
+            data:
+              option: falha_retomada
+          - action: script.notificacoes_3d_enviar
+            continue_on_error: true
+            data:
+              categoria: energia
+              titulo: ⚠️ Energia 3D - RESUME sem confirmacao
+              mensagem: 'IMP{{ numero_int }} nao confirmou RESUME em 10 segundos. Estado: {{ states(status_ent)
+                }}. Nao houve repeticao. Confira o equipamento.'
+              destinatario: operador_b
+              dados: {}
+          - action: script.notificacoes_3d_enviar
+            continue_on_error: true
+            data:
+              categoria: energia
+              titulo: ⚠️ Energia 3D - RESUME sem confirmacao
+              mensagem: 'IMP{{ numero_int }} nao confirmou RESUME em 10 segundos. Estado: {{ states(status_ent)
+                }}. Nao houve repeticao. Confira o equipamento.'
+              destinatario: operador_a
+              dados: {}
+automation:
+- id: impressoras_3d_energia_v1
+  alias: Impressoras 3D - Queda de energia e retomada supervisionada
+  description: V2.0. Monitor Uptime Kuma, 2 down aviso, 3 down pausa, 5 up retomada.
+    Ignora novas quedas diariamente entre 05h00 e 05h10, no fuso do HA.
+  mode: queued
+  max: 60
+  max_exceeded: warning
+  triggers:
+  - trigger: state
+    id: sensores
+    entity_id:
+    - sensor.zagonel_operador_a_status
+    - sensor.zagonel_operador_b_status
+    - sensor.epson_impressora_sala_status
+    - sensor.robo_jarvis_h50pro_status
+    - sensor.bomba_hidro_piscina_status
+  - trigger: state
+    id: impressoras
+    entity_id:
+    - sensor.imp01_a1_dispositivo_exemplo_1_print_status
+    - sensor.imp02_a1_dispositivo_exemplo_2_print_status
+    - sensor.imp03_a1_dispositivo_exemplo_3_print_status
+    - sensor.imp04_a1_dispositivo_exemplo_4_print_status
+    - sensor.imp05_print_state
+  - trigger: time_pattern
+    id: verificacao
+    seconds: /10
+  - trigger: homeassistant
+    id: reinicio
+    event: start
+  - trigger: event
+    id: resposta
+    event_type: mobile_app_notification_action
+  actions:
+  - variables:
+      monitores:
+      - sensor.zagonel_operador_a_status
+      - sensor.zagonel_operador_b_status
+      - sensor.epson_impressora_sala_status
+      - sensor.robo_jarvis_h50pro_status
+      - sensor.bomba_hidro_piscina_status
+      estados_impressoras:
+        1: sensor.imp01_a1_dispositivo_exemplo_1_print_status
+        2: sensor.imp02_a1_dispositivo_exemplo_2_print_status
+        3: sensor.imp03_a1_dispositivo_exemplo_3_print_status
+        4: sensor.imp04_a1_dispositivo_exemplo_4_print_status
+        5: sensor.imp05_print_state
+      nomes_monitores:
+        sensor.zagonel_operador_a_status: Zagonel operador_a
+        sensor.zagonel_operador_b_status: Zagonel operador_b
+        sensor.epson_impressora_sala_status: Epson sala
+        sensor.robo_jarvis_h50pro_status: Robô Jarvis H50 Pro
+        sensor.bomba_hidro_piscina_status: Bomba hidro piscina
+      offline_nomes: "{% set ns = namespace(l=[]) %}{% for m in monitores if is_state(m, 'down') %}{% set ns.l = ns.l + [nomes_monitores[m]] %}{% endfor %}{{ ns.l | join(', ') }}"
+      down_count: '{{ expand(monitores) | selectattr(''state'', ''eq'', ''down'') | list | count }}'
+      up_count: '{{ expand(monitores) | selectattr(''state'', ''eq'', ''up'') | list | count }}'
+      fase: '{{ states(''input_select.energia_3d_fase'') }}'
+      hora_hoje: '{{ as_timestamp(now()) }}'
+      token_base: '{{ as_timestamp(states(''input_datetime.energia_3d_inicio_queda''), 0) | int(0) }}'
+      acao_recebida: '{{ trigger.event.data.get(''action'','''') if trigger is defined and trigger.id == ''resposta''
+        else '''' }}'
+  - if:
+    - condition: template
+      value_template: '{{ not (300 <= (now().hour * 60 + now().minute) < 310) and down_count | int(0) >= 2 and is_state(''input_boolean.energia_3d_alerta_enviado'',''off'')
+        }}'
+    then:
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.energia_3d_alerta_enviado
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: ⚡ Possivel queda de energia
+        mensagem: '{{ down_count }} de 5 equipamentos sem comunicacao no Uptime Kuma: {{ offline_nomes }}. Com 3 ou mais offline, o sistema pausara as impressoras.'
+        destinatario: operador_b
+        dados:
+          tag: energia_3d_alerta
+          group: impressoras_3d
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: ⚡ Possivel queda de energia
+        mensagem: '{{ down_count }} de 5 equipamentos sem comunicacao no Uptime Kuma: {{ offline_nomes }}. Com 3 ou mais offline, o sistema pausara as impressoras.'
+        destinatario: operador_a
+        dados:
+          tag: energia_3d_alerta
+          group: impressoras_3d
+  - if:
+    - condition: template
+      value_template: "{{ down_count | int(0) < 2 and fase in ['normal','concluida']\n   and is_state('input_boolean.energia_3d_alerta_enviado','on')\
+        \ }}"
+    then:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.energia_3d_alerta_enviado
+  - if:
+    - condition: template
+      value_template: '{{ not (300 <= (now().hour * 60 + now().minute) < 310) and down_count | int(0) >= 3 and fase in [''normal'',''concluida'',''mantidas''] }}'
+    then:
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: input_datetime.energia_3d_inicio_queda
+      data:
+        timestamp: '{{ now().timestamp() }}'
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.energia_3d_fase
+      data:
+        option: queda
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.energia_3d_etapa
+      data:
+        option: '0'
+    - repeat:
+        for_each:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        sequence:
+        - variables:
+            ent: '{{ ''input_select.energia_3d_imp'' ~ repeat.item ~ ''_reserva'' }}'
+        - if:
+          - condition: template
+            value_template: '{{ states(ent) in [''livre'',''manual'',''concluida'',''falha_pausa'',''falha_retomada'']
+              }}'
+          then:
+          - action: input_select.select_option
+            target:
+              entity_id: '{{ ent }}'
+            data:
+              option: livre
+    - if:
+      - condition: template
+        value_template: '{{ fase == ''mantidas'' }}'
+      then:
+      - repeat:
+          for_each:
+          - 1
+          - 2
+          - 3
+          - 4
+          - 5
+          sequence:
+          - variables:
+              reserva_antiga: '{{ ''input_select.energia_3d_imp'' ~ repeat.item ~ ''_reserva'' }}'
+          - if:
+            - condition: template
+              value_template: '{{ is_state(reserva_antiga,''pausada'') }}'
+            then:
+            - action: input_select.select_option
+              target:
+                entity_id: '{{ reserva_antiga }}'
+              data:
+                option: manual
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: 🔴 Energia 3D - Modo de protecao
+        mensagem: '{{ down_count }} referencias offline. Iniciando PAUSE nas impressoras em execucao; os comandos
+          serao confirmados em 10s.'
+        destinatario: operador_b
+        dados:
+          tag: energia_3d_queda
+          group: impressoras_3d
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: 🔴 Energia 3D - Modo de protecao
+        mensagem: '{{ down_count }} referencias offline. Iniciando PAUSE nas impressoras em execucao; os comandos
+          serao confirmados em 10s.'
+        destinatario: operador_a
+        dados:
+          tag: energia_3d_queda
+          group: impressoras_3d
+    - parallel:
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 1
+          operacao: pause
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 2
+          operacao: pause
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 3
+          operacao: pause
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 4
+          operacao: pause
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 5
+          operacao: pause
+    - stop: Queda processada; nova verificacao no proximo evento.
+  - if:
+    - condition: template
+      value_template: '{{ not (300 <= (now().hour * 60 + now().minute) < 310) and down_count | int(0) >= 3 and fase in [''aguardando'',''retomando''] }}'
+    then:
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.energia_3d_fase
+      data:
+        option: queda
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: input_datetime.energia_3d_inicio_queda
+      data:
+        timestamp: '{{ now().timestamp() }}'
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: 🔴 Energia 3D - Nova queda
+        mensagem: Nova perda de energia detectada durante a recuperacao. A retomada foi interrompida; verifique
+          as impressoras.
+        destinatario: operador_b
+        dados:
+          tag: energia_3d_queda
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: 🔴 Energia 3D - Nova queda
+        mensagem: Nova perda de energia detectada durante a recuperacao. A retomada foi interrompida; verifique
+          as impressoras.
+        destinatario: operador_a
+        dados:
+          tag: energia_3d_queda
+    - repeat:
+        for_each:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        sequence:
+        - variables:
+            reserva_antiga: '{{ ''input_select.energia_3d_imp'' ~ repeat.item ~ ''_reserva'' }}'
+            trabalho: '{{ estados_impressoras[repeat.item] }}'
+        - if:
+          - condition: template
+            value_template: "{{ states(reserva_antiga) in ['concluida','manual']\n   and states(trabalho) in ['running','printing']\
+              \ }}"
+          then:
+          - action: input_select.select_option
+            target:
+              entity_id: '{{ reserva_antiga }}'
+            data:
+              option: livre
+    - parallel:
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 1
+          operacao: pause
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 2
+          operacao: pause
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 3
+          operacao: pause
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 4
+          operacao: pause
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 5
+          operacao: pause
+    - stop: Retomada interrompida pela nova queda.
+  - if:
+    - condition: template
+      value_template: '{{ fase in [''queda'',''aguardando'',''retomando'',''mantidas''] }}'
+    then:
+    - repeat:
+        for_each:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        sequence:
+        - variables:
+            ent: '{{ ''input_select.energia_3d_imp'' ~ repeat.item ~ ''_reserva'' }}'
+            estado_imp: '{{ estados_impressoras[repeat.item] }}'
+        - if:
+          - condition: template
+            value_template: "{{ is_state(ent,'pausada') and\n   states(estado_imp) in ['running','printing','idle','finish','failed']\
+              \ }}"
+          then:
+          - action: input_select.select_option
+            target:
+              entity_id: '{{ ent }}'
+            data:
+              option: manual
+  - variables:
+      recuperou: "{% set ns = namespace(estaveis=0) %} {% for entidade in monitores %}\n  {% if is_state(entidade,'up')\
+        \ and (as_timestamp(now()) - as_timestamp(states[entidade].last_changed, 0)) >= 60 %}\n    {% set ns.estaveis\
+        \ = ns.estaveis + 1 %}\n  {% endif %}\n{% endfor %} {{ ns.estaveis >= 5 and down_count | int(0) <= 1 }}"
+  - if:
+    - condition: template
+      value_template: '{{ fase == ''queda'' and recuperou | bool(false) }}'
+    then:
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.energia_3d_fase
+      data:
+        option: aguardando
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: input_datetime.energia_3d_inicio_consulta
+      data:
+        timestamp: '{{ now().timestamp() }}'
+    - variables:
+        token_atual: '{{ as_timestamp(states(''input_datetime.energia_3d_inicio_queda''), 0) | int(0) }}'
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: 🟢 Energia 3D - Pode retomar?
+        mensagem: Rede estabilizada. Retomar somente impressoras pausadas por esta protecao? Sem resposta em 5 minutos,
+          retomarei automaticamente na ordem IMP1+IMP5, IMP2+IMP4, IMP3.
+        destinatario: operador_b
+        dados:
+          tag: energia_3d_consulta
+          group: impressoras_3d
+          priority: high
+          actions: "{{ [\n  {'action':'ENERGIA_3D_SIM_' ~ token_atual, 'title':'Retomar agora', 'authenticationRequired':true},\n\
+            \  {'action':'ENERGIA_3D_NAO_' ~ token_atual, 'title':'Manter pausadas', 'authenticationRequired':true}\n\
+            ] }}"
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: 🟢 Energia 3D - Pode retomar?
+        mensagem: Rede estabilizada. Retomar somente impressoras pausadas por esta protecao? Sem resposta em 5 minutos,
+          retomarei automaticamente na ordem IMP1+IMP5, IMP2+IMP4, IMP3.
+        destinatario: operador_a
+        dados:
+          tag: energia_3d_consulta
+          group: impressoras_3d
+          priority: high
+          actions: "{{ [\n  {'action':'ENERGIA_3D_SIM_' ~ token_atual, 'title':'Retomar agora', 'authenticationRequired':true},\n\
+            \  {'action':'ENERGIA_3D_NAO_' ~ token_atual, 'title':'Manter pausadas', 'authenticationRequired':true}\n\
+            ] }}"
+    - stop: Consulta enviada; aguardando resposta ou prazo de 5 minutos.
+  - if:
+    - condition: template
+      value_template: "{{ fase == 'aguardando' and\n   acao_recebida == 'ENERGIA_3D_NAO_' ~ token_base }}"
+    then:
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.energia_3d_fase
+      data:
+        option: mantidas
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: Energia 3D - Impressoras mantidas em pausa
+        mensagem: A retomada automatica foi cancelada por resposta no celular.
+        destinatario: operador_b
+        dados:
+          tag: energia_3d_consulta
+          actions: []
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: Energia 3D - Impressoras mantidas em pausa
+        mensagem: A retomada automatica foi cancelada por resposta no celular.
+        destinatario: operador_a
+        dados:
+          tag: energia_3d_consulta
+          actions: []
+    - stop: Retomada recusada; novas execucoes so manualmente.
+  - variables:
+      automatico: "{{ fase == 'aguardando' and\n   (now().timestamp() - as_timestamp(states('input_datetime.energia_3d_inicio_consulta'),\
+        \ now().timestamp())) >= 300 }}"
+      autorizado: '{{ fase == ''aguardando'' and acao_recebida == ''ENERGIA_3D_SIM_'' ~ token_base }}'
+  - if:
+    - condition: template
+      value_template: '{{ (automatico | bool(false) or autorizado | bool(false)) and recuperou | bool(false) }}'
+    then:
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.energia_3d_fase
+      data:
+        option: retomando
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.energia_3d_etapa
+      data:
+        option: '0'
+    - if:
+      - condition: template
+        value_template: '{{ automatico | bool(false) }}'
+      then:
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: energia
+          titulo: ⚡ Energia 3D - Retomada sem resposta
+          mensagem: A pergunta foi enviada ha 5 minutos e nao houve resposta. Iniciando a retomada automatica na
+            sequencia combinada.
+          destinatario: operador_b
+          dados:
+            tag: energia_3d_consulta
+            actions: []
+      - action: script.notificacoes_3d_enviar
+        continue_on_error: true
+        data:
+          categoria: energia
+          titulo: ⚡ Energia 3D - Retomada sem resposta
+          mensagem: A pergunta foi enviada ha 5 minutos e nao houve resposta. Iniciando a retomada automatica na
+            sequencia combinada.
+          destinatario: operador_a
+          dados:
+            tag: energia_3d_consulta
+            actions: []
+  - if:
+    - condition: template
+      value_template: '{{ is_state(''input_select.energia_3d_fase'',''retomando'') and is_state(''input_select.energia_3d_etapa'',''0'')
+        and recuperou | bool(false) }}'
+    then:
+    - parallel:
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 1
+          operacao: resume
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 5
+          operacao: resume
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.energia_3d_etapa
+      data:
+        option: '1'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: input_datetime.energia_3d_ultima_etapa
+      data:
+        timestamp: '{{ now().timestamp() }}'
+  - if:
+    - condition: template
+      value_template: "{{ is_state('input_select.energia_3d_fase','retomando')\n   and is_state('input_select.energia_3d_etapa','1')\n\
+        \   and recuperou | bool(false)\n   and (now().timestamp() - as_timestamp(states('input_datetime.energia_3d_ultima_etapa'),\
+        \ now().timestamp())) >= 60 }}"
+    then:
+    - parallel:
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 2
+          operacao: resume
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 4
+          operacao: resume
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.energia_3d_etapa
+      data:
+        option: '2'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: input_datetime.energia_3d_ultima_etapa
+      data:
+        timestamp: '{{ now().timestamp() }}'
+  - if:
+    - condition: template
+      value_template: "{{ is_state('input_select.energia_3d_fase','retomando')\n   and is_state('input_select.energia_3d_etapa','2')\n\
+        \   and recuperou | bool(false)\n   and (now().timestamp() - as_timestamp(states('input_datetime.energia_3d_ultima_etapa'),\
+        \ now().timestamp())) >= 60 }}"
+    then:
+    - parallel:
+      - action: script.energia_3d_operar_impressora
+        data:
+          numero: 3
+          operacao: resume
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.energia_3d_etapa
+      data:
+        option: '3'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: input_datetime.energia_3d_ultima_etapa
+      data:
+        timestamp: '{{ now().timestamp() }}'
+    - action: input_select.select_option
+      target:
+        entity_id: input_select.energia_3d_fase
+      data:
+        option: concluida
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: ✅ Energia 3D - Sequencia finalizada
+        mensagem: A sequencia de retomada terminou. Impressoras sem confirmacao ou em erro ficaram bloqueadas; consulte
+          os helpers de reserva no HA.
+        destinatario: operador_b
+        dados:
+          tag: energia_3d_retomada
+    - action: script.notificacoes_3d_enviar
+      continue_on_error: true
+      data:
+        categoria: energia
+        titulo: ✅ Energia 3D - Sequencia finalizada
+        mensagem: A sequencia de retomada terminou. Impressoras sem confirmacao ou em erro ficaram bloqueadas; consulte
+          os helpers de reserva no HA.
+        destinatario: operador_a
+        dados:
+          tag: energia_3d_retomada

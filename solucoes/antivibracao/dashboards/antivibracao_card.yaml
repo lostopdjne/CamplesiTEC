@@ -1,0 +1,175 @@
+type: vertical-stack
+cards:
+  - type: markdown
+    content: |-
+      {%- set c3 = is_state('input_boolean.antivibracao_3d_considerar_imp3','on') -%}
+      {%- set imps = [('IMP1','imp01_a1_dispositivo_exemplo_1'),('IMP2','imp02_a1_dispositivo_exemplo_2')] + ([('IMP3','imp03_a1_dispositivo_exemplo_3')] if c3 else []) -%}
+      {%- set fase = states('input_select.energia_3d_fase') -%}
+      {%- macro texto(r, par) -%}
+      {%- set a, b = ('IMP1','IMP2') if par == '12' else ('IMP2','IMP3') -%}
+      {%- if r == 'livre' -%}🟢 Livre
+      {%- else -%}
+      {%- set alvo = r.split('_')[-1] | upper -%}
+      {%- set ini = b if alvo == a else a -%}
+      {%- set tipo = r.split('_')[0] -%}
+      {%- if tipo == 'pendente' -%}⏳ Enviando PAUSE para a {{ alvo }}
+      {%- elif tipo == 'pausada' -%}⏸️ {{ alvo }} pausada — volta quando a {{ ini }} chegar à camada 1, parar ou ficar 5 min em estado desconhecido
+      {%- elif tipo == 'liberando' -%}▶️ Enviando RESUME para a {{ alvo }}
+      {%- elif tipo == 'dispensada' -%}✋ {{ alvo }} retomada manualmente — sem nova pausa neste ciclo
+      {%- elif tipo == 'falha' -%}⚠️ PAUSE da {{ alvo }} não confirmado — aguardando fim da preparação da {{ ini }}
+      {%- else -%}{{ r }}
+      {%- endif -%}
+      {%- endif -%}
+      {%- endmacro -%}
+
+
+      {% if is_state('input_boolean.antivibracao_3d_habilitado','off') %}
+      <ha-alert alert-type="error">Antivibração DESLIGADO — nenhuma pausa automática será feita.</ha-alert>
+      {% endif %}
+      {% if fase in ['queda','aguardando','retomando','mantidas'] %}
+      <ha-alert alert-type="warning">Gerenciador de energia ativo ({{ fase }}) — antivibração não pausa nem retoma.</ha-alert>
+      {% endif %}
+
+      **Par IMP1×IMP2:** {{ texto(states('input_select.antivibracao_3d_reserva'), '12') }}
+
+      **Par IMP2×IMP3:** {{ texto(states('input_select.antivibracao_3d_reserva_23'), '23') if c3 or not is_state('input_select.antivibracao_3d_reserva_23','livre') else '⚪ IMP3 não considerada' }}
+
+
+      | | Status | Camada | Etapa | Situação |
+      |---|---|---|---|---|
+      {% for n, id in imps -%}
+      {%- set s = states('sensor.' ~ id ~ '_print_status') -%}
+      {%- set l = states('sensor.' ~ id ~ '_current_layer') -%}
+      {%- set e = states('sensor.' ~ id ~ '_current_stage') -%}
+      {%- set erro = is_state('binary_sensor.' ~ id ~ '_print_error','on') or is_state('binary_sensor.' ~ id ~ '_hms_errors','on') -%}
+      {%- if erro -%}{%- set sit = '❌ erro/HMS' -%}
+      {%- elif s in ['prepare','preparing'] or (s in ['running','printing'] and is_number(l) and l | float(99) < 1) -%}{%- set sit = '🔥 camada 0 (preparo)' -%}
+      {%- elif s in ['running','printing'] -%}{%- set sit = '🖨️ imprimindo' -%}
+      {%- elif s in ['pause','paused'] -%}{%- set sit = '⏸️ pausada' -%}
+      {%- elif s in ['idle','finish','failed'] -%}{%- set sit = '⏹️ parada' -%}
+      {%- else -%}{%- set sit = '❔ ' ~ s -%}
+      {%- endif -%}
+      | **{{ n }}** | {{ s }} | {{ l }} | {{ e | replace('_',' ') }} | {{ sit }} |
+      {% endfor %}
+  - type: entities
+    title: Helpers
+    show_header_toggle: false
+    entities:
+      - entity: input_boolean.antivibracao_3d_habilitado
+        name: Antivibração habilitado
+      - entity: input_boolean.antivibracao_3d_considerar_imp3
+        name: Considerar IMP3?
+      - entity: input_boolean.antivibracao_3d_debug_operador_a
+        name: Notificar pausa AntiVibração - operador_a
+      - entity: input_boolean.antivibracao_3d_debug_operador_b
+        name: Notificar pausa AntiVibração - operador_b
+      - entity: input_select.antivibracao_3d_reserva
+        name: Reserva IMP1×IMP2
+      - entity: input_datetime.antivibracao_3d_referencia
+        name: Início da reserva IMP1×IMP2
+      - entity: input_select.antivibracao_3d_reserva_23
+        name: Reserva IMP2×IMP3
+      - entity: input_datetime.antivibracao_3d_referencia_23
+        name: Início da reserva IMP2×IMP3
+      - entity: input_select.energia_3d_fase
+        name: Fase da energia
+      - entity: automation.impressoras_3d_imp1_imp2_intertravamento_antivibracao
+        name: Automação
+  - type: markdown
+    content: '**Par IMP1×IMP2** — marcar pausa como feita pela automação'
+  - type: grid
+    columns: 3
+    square: false
+    cards:
+      - type: button
+        name: IMP1 pausada pela IMP2
+        icon: mdi:pause-circle-outline
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: input_select.select_option
+          target:
+            entity_id: input_select.antivibracao_3d_reserva
+          data:
+            option: pausada_imp1
+          confirmation:
+            text: Marcar a pausa da IMP1 como feita pela automação? Ela receberá RESUME quando a IMP2 chegar à camada 1 ou parar.
+      - type: button
+        name: IMP2 pausada pela IMP1
+        icon: mdi:pause-circle-outline
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: input_select.select_option
+          target:
+            entity_id: input_select.antivibracao_3d_reserva
+          data:
+            option: pausada_imp2
+          confirmation:
+            text: Marcar a pausa da IMP2 como feita pela automação (por causa da IMP1)? Ela receberá RESUME quando a IMP1 chegar à camada 1 ou parar.
+      - type: button
+        name: Liberar par IMP1×IMP2
+        icon: mdi:lock-open-variant-outline
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: input_select.select_option
+          target:
+            entity_id: input_select.antivibracao_3d_reserva
+          data:
+            option: livre
+          confirmation:
+            text: Liberar a reserva IMP1×IMP2? Nenhuma impressora será retomada automaticamente.
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: input_boolean.antivibracao_3d_considerar_imp3
+        state: 'on'
+    card:
+      type: vertical-stack
+      cards:
+        - type: markdown
+          content: '**Par IMP2×IMP3** — marcar pausa como feita pela automação'
+        - type: grid
+          columns: 3
+          square: false
+          cards:
+            - type: button
+              name: IMP2 pausada pela IMP3
+              icon: mdi:pause-circle-outline
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: input_select.select_option
+                target:
+                  entity_id: input_select.antivibracao_3d_reserva_23
+                data:
+                  option: pausada_imp2
+                confirmation:
+                  text: Marcar a pausa da IMP2 como feita pela automação (por causa da IMP3)? Ela receberá RESUME quando a IMP3 chegar à camada 1 ou parar.
+            - type: button
+              name: IMP3 pausada pela IMP2
+              icon: mdi:pause-circle-outline
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: input_select.select_option
+                target:
+                  entity_id: input_select.antivibracao_3d_reserva_23
+                data:
+                  option: pausada_imp3
+                confirmation:
+                  text: Marcar a pausa da IMP3 como feita pela automação? Ela receberá RESUME quando a IMP2 chegar à camada 1 ou parar.
+            - type: button
+              name: Liberar par IMP2×IMP3
+              icon: mdi:lock-open-variant-outline
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: input_select.select_option
+                target:
+                  entity_id: input_select.antivibracao_3d_reserva_23
+                data:
+                  option: livre
+                confirmation:
+                  text: Liberar a reserva IMP2×IMP3? Nenhuma impressora será retomada automaticamente.

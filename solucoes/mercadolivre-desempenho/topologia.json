@@ -1,0 +1,260 @@
+[
+  {
+    "id": 1,
+    "type": "tab",
+    "outputs": []
+  },
+  {
+    "id": 2,
+    "type": "group",
+    "outputs": []
+  },
+  {
+    "id": 3,
+    "type": "group",
+    "outputs": []
+  },
+  {
+    "id": 4,
+    "type": "group",
+    "outputs": []
+  },
+  {
+    "id": 5,
+    "type": "server-events",
+    "outputs": [
+      [
+        8
+      ]
+    ]
+  },
+  {
+    "id": 6,
+    "type": "inject",
+    "outputs": [
+      [
+        8
+      ]
+    ]
+  },
+  {
+    "id": 7,
+    "type": "inject",
+    "outputs": [
+      [
+        8
+      ]
+    ]
+  },
+  {
+    "id": 8,
+    "type": "function",
+    "outputs": [
+      [
+        9
+      ]
+    ]
+  },
+  {
+    "id": 9,
+    "type": "link call",
+    "outputs": [
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "id": 10,
+    "type": "link out",
+    "outputs": []
+  },
+  {
+    "id": 11,
+    "type": "catch",
+    "outputs": [
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "id": 12,
+    "type": "link out",
+    "outputs": []
+  },
+  {
+    "id": 13,
+    "type": "link in",
+    "outputs": [
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "id": 14,
+    "type": "function",
+    "outputs": [
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "id": 15,
+    "type": "function",
+    "outputs": [
+      [
+        16
+      ],
+      [
+        17
+      ],
+      [
+        18
+      ]
+    ]
+  },
+  {
+    "id": 16,
+    "type": "debug",
+    "outputs": []
+  },
+  {
+    "id": 17,
+    "type": "link out",
+    "outputs": []
+  },
+  {
+    "id": 18,
+    "type": "link out",
+    "outputs": []
+  },
+  {
+    "id": 19,
+    "type": "catch",
+    "outputs": [
+      [
+        20
+      ]
+    ]
+  },
+  {
+    "id": 20,
+    "type": "link out",
+    "outputs": []
+  },
+  {
+    "id": 21,
+    "type": "link in",
+    "outputs": [
+      [
+        22
+      ]
+    ]
+  },
+  {
+    "id": 22,
+    "type": "api-call-service",
+    "outputs": [
+      []
+    ]
+  },
+  {
+    "id": 23,
+    "type": "link in",
+    "outputs": [
+      [
+        24
+      ]
+    ]
+  },
+  {
+    "id": 24,
+    "type": "api-call-service",
+    "outputs": [
+      []
+    ]
+  },
+  {
+    "id": 25,
+    "type": "link in",
+    "outputs": [
+      [
+        26
+      ]
+    ]
+  },
+  {
+    "id": 26,
+    "type": "function",
+    "outputs": [
+      [
+        24
+      ],
+      [
+        22
+      ]
+    ]
+  },
+  {
+    "id": 27,
+    "type": "catch",
+    "outputs": [
+      [
+        28
+      ]
+    ]
+  },
+  {
+    "id": 28,
+    "type": "debug",
+    "outputs": []
+  },
+  {
+    "id": 29,
+    "type": "server",
+    "outputs": []
+  },
+  {
+    "id": 30,
+    "type": "server-events",
+    "outputs": [
+      [
+        32
+      ]
+    ]
+  },
+  {
+    "id": 31,
+    "type": "inject",
+    "outputs": [
+      [
+        32
+      ]
+    ]
+  },
+  {
+    "id": 32,
+    "type": "function",
+    "outputs": [
+      [
+        33
+      ],
+      [
+        34
+      ]
+    ]
+  },
+  {
+    "id": 33,
+    "type": "ha-fire-event",
+    "outputs": []
+  },
+  {
+    "id": 34,
+    "type": "debug",
+    "outputs": []
+  }
+]

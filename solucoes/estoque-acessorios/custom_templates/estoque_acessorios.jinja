@@ -1,0 +1,112 @@
+{#- ==========================================================================
+    HA205 — ESTOQUE DE ACESSÓRIOS | V2.0 | 20/11/2026
+    Instalação: /config/custom_templates/estoque_acessorios.jinja
+    Branch: projeto/estoque-acessorios
+
+    Cadastro de um acessório (chave = código ACSnn):
+      n = nome          u = unidade (un, m, par…)
+      q = estoque       a = mínimo (amarelo)      v = crítico (vermelho)
+      c = custo unitário (R$)                     f = fornecedor / link
+    Só números e textos (sem true/false/null): o HA relê o atributo como
+    literal Python após cada atualização.
+
+    Faixas (V1.0):
+      livre    : mínimo = 0 -> sem limite, nunca avisa
+      vermelho : crítico > 0 e estoque <= crítico
+      amarelo  : estoque <= mínimo
+      ok       : acima do mínimo
+    ========================================================================== -#}
+
+{#- Número curto em pt-BR: 3 -> "3", 2.5 -> "2,5". -#}
+{%- macro num(x) -%}
+{%- set f = x | float(0) -%}
+{%- if f == f | round(0) -%}{{ f | int }}{%- else -%}{{ ('%.2f' | format(f)).rstrip('0').rstrip('.') | replace('.', ',') }}{%- endif -%}
+{%- endmacro -%}
+
+{%- macro faixa(x) -%}
+{%- set q = x.q | float(0) -%}{%- set a = x.a | float(0) -%}{%- set v = x.v | float(0) -%}
+{%- if a <= 0 -%}livre{%- elif v > 0 and q <= v -%}vermelho{%- elif q <= a -%}amarelo{%- else -%}ok{%- endif -%}
+{%- endmacro -%}
+
+{#- Resolve o código a partir do código (ACS05) ou do nome (sem diferenciar
+    maiúsculas). Retorna '' se não encontrar. itens = dict. -#}
+{%- macro resolver(itens, chave) -%}
+{%- set k = chave | string | trim -%}
+{%- if k in itens -%}{{ k }}{%- else -%}
+{%- set ns = namespace(c='') -%}
+{%- for cod, x in itens.items() if ns.c == '' and x.n | lower == k | lower -%}{%- set ns.c = cod -%}{%- endfor -%}
+{{ ns.c }}
+{%- endif -%}
+{%- endmacro -%}
+
+{#- Aplica um comando do evento estoque_acessorios_comando.
+    itens_json: atributo atual (to_json) | dados_json: trigger.event.data (to_json)
+    op = lote    -> dados.itens {cod: item}       (inclui/substitui)
+         salvar  -> dados.codigo + dados.item     (inclui/substitui)
+         remover -> dados.codigo
+         ajustar -> dados.codigo (código ou nome) + dados.delta (+entrada/-saída);
+                    estoque nunca fica negativo.
+    Retorna o novo dicionário em JSON. -#}
+{%- macro aplicar(itens_json, dados_json) -%}
+{%- set itens = itens_json | from_json -%}
+{%- set d = dados_json | from_json -%}
+{%- set ns = namespace(r=dict(itens)) -%}
+{%- if d.op == 'lote' and d.itens is mapping -%}
+  {%- set ns.r = dict(ns.r, **d.itens) -%}
+{%- elif d.op == 'salvar' and d.codigo and d.item is mapping -%}
+  {%- set ns.r = dict(ns.r, **{d.codigo: d.item}) -%}
+{%- elif d.op == 'remover' -%}
+  {%- set ns.r = dict(ns.r.items() | rejectattr('0', 'eq', d.codigo) | list) -%}
+{%- elif d.op == 'ajustar' -%}
+  {#- V2.0: ajustes = {código ou nome: delta} (baixa em lote do Node-RED);
+      sem ajustes, vale o par codigo + delta (V1.0). -#}
+  {%- set lote = d.ajustes if d.ajustes is defined and d.ajustes is mapping else {d.codigo | default(''): d.delta | default(0)} -%}
+  {%- for chave, delta in lote.items() -%}
+    {%- set cod = resolver(ns.r, chave) -%}
+    {%- if cod -%}
+      {%- set x = ns.r[cod] -%}
+      {%- set novo = [((x.q | float(0)) + (delta | float(0))) | round(2), 0] | max -%}
+      {%- set ns.r = dict(ns.r, **{cod: dict(x, q=novo)}) -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endif -%}
+{{ ns.r | to_json }}
+{%- endmacro -%}
+
+{#- Resumo do último comando (para o painel). Retorna JSON. -#}
+{%- macro ultimo(itens_json, dados_json, quando) -%}
+{%- set itens = itens_json | from_json -%}
+{%- set d = dados_json | from_json -%}
+{%- if d.op == 'ajustar' and d.ajustes is defined and d.ajustes is mapping -%}
+{#- V2.0: baixa em lote -> lista de {codigo, nome, delta, antes, depois}; achou = 1 se todos existem. -#}
+{%- set ns = namespace(l=[], ok=1) -%}
+{%- for chave, delta in d.ajustes.items() -%}
+  {%- set cod = resolver(itens, chave) -%}
+  {%- if cod -%}
+    {%- set antes = itens[cod].q | float(0) -%}
+    {%- set ns.l = ns.l + [{'codigo': cod, 'nome': itens[cod].n, 'delta': delta | float(0), 'antes': antes,
+                            'depois': [(antes + (delta | float(0))) | round(2), 0] | max}] -%}
+  {%- else -%}
+    {%- set ns.ok = 0 -%}
+    {%- set ns.l = ns.l + [{'codigo': '', 'nome': chave, 'delta': delta | float(0), 'antes': 0, 'depois': 0}] -%}
+  {%- endif -%}
+{%- endfor -%}
+{{ {'op': 'lote_ajustar', 'itens': ns.l, 'motivo': d.motivo | default(''), 'quando': quando, 'achou': ns.ok} | to_json }}
+{%- else -%}
+{%- set cod = resolver(itens, d.codigo | default('')) if d.op in ['ajustar', 'remover', 'salvar'] else '' -%}
+{%- set x = itens.get(cod, {}) -%}
+{%- set antes = x.q | default(0) | float(0) -%}
+{%- if d.op == 'ajustar' -%}
+  {%- set depois = [(antes + (d.delta | float(0))) | round(2), 0] | max -%}
+{%- elif d.op == 'salvar' -%}
+  {%- set depois = d.item.q | default(0) | float(0) -%}
+{%- else -%}
+  {%- set depois = 0 -%}
+{%- endif -%}
+{{ {'op': d.op, 'codigo': cod or d.codigo | default(''),
+    'nome': x.n | default(d.item.n if d.item is defined and d.item is mapping else ''),
+    'delta': d.delta | default(0) | float(0), 'antes': antes, 'depois': depois,
+    'motivo': d.motivo | default(''), 'quando': quando,
+    'achou': 1 if (cod or d.op in ['lote', 'salvar']) else 0} | to_json }}
+{%- endif -%}
+{%- endmacro -%}
