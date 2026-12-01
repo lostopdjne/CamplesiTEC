@@ -1,0 +1,2248 @@
+# ============================================================================
+# RELATÓRIOS 3D — v3.0 — 15/11/2026
+# Instalar como /config/packages/relatorios_3d.yaml no HA das impressoras.
+# Não substitui packages de filamento, consumo ou controle existentes.
+# Fontes: entidades copiadas do Lovelace fornecido pelo usuário.
+# ============================================================================
+# NOVIDADES v3.0 — JANELA MÓVEL DE 24 H
+# • 'Diário' (dia civil, zerava à meia-noite) foi substituído por 'Últimas 24h'.
+#   Pizza, tiles, tabelas e linha passam a usar as 24 h anteriores a agora.
+# • Tempos das 24 h: history_stats sobre sensor.r3d_impXX_controle, a MESMA
+#   fonte da timeline. Depende do Recorder (retenção padrão de 10 dias basta)
+#   e já nasce preenchido com o histórico existente.
+# • Contagens das 24 h (concluídas, falhas, erros...): lista curta 'eventos24'
+#   no próprio livro de registros; começa vazia e completa 24 h após atualizar.
+# • Novo período 'h24' em dados.periodos. Os acumuladores dia/semana/mes/total
+#   e todos os sensores existentes continuam iguais (ocupacao_dia etc.).
+# • Novos: sensor.r3d_impXX_24h_<categoria> (history_stats),
+#   sensor.r3d_impXX_ocupacao_h24 e sensor.r3d_frota_ocupacao_h24.
+# ============================================================================
+# NOVIDADES v2.0 — APRESENTAÇÃO / METAS
+# • Preserva integralmente o motor de contagem v1.0, seus IDs e acumuladores.
+# • Acrescenta escolha Frota/Imp01..Imp05, meta editável e complemento automático.
+# • Defina sua meta no painel após instalar (ex.: 90%). Sem initial no helper:
+#   a escolha é restaurada após reinício; na primeira instalação começa em 0.
+# • Meta de ociosidade = 100 - meta de impressão. É derivada, não editável.
+# • Meta global usada tanto para frota como para cada impressora.
+# • Ocupação da frota é ponderada pelos segundos conhecidos de cada máquina;
+#   não é média simples dos percentuais. Sem dados fica fora do denominador.
+# • Pizza: seis estados separados. Parado = ociosa, sem agrupar pausas/erros.
+# • Linha: ocioso = 100 - imprimindo; agrega parado/preparando/pausado/erro/offline.
+# • Linha mostra evolução do percentual acumulado do período nas últimas 24 h.
+#   Não é taxa instantânea/hora. Viradas de dia/semana/mês reiniciam o período.
+# • Metas são retas com a meta ATUAL sobre a janela, não histórico de metas.
+# • Não adiciona automações, delays, scripts ou comandos às impressoras.
+# • Dependências do Lovelace v2.0: ApexCharts Card e History Explorer Card v2
+#   (HACS). Timeline e pizza usam a mesma paleta solicitada pelo usuário.
+#
+# ARQUITETURA / PERSISTÊNCIA
+# • Cinco sensores template com gatilhos: um livro de registros por impressora.
+# • Não cria automações, scripts, comandos, notificações ou helpers de retry.
+# • Um input_select compartilha o filtro de período entre as abas/dispositivos.
+#   Sem initial: restaura a última escolha após reinício.
+# • Cada atualização calcula e publica um dicionário único; não há delays,
+#   loops de espera, chamadas externas nem ações concorrentes de incremento.
+# • Estado/atributos desses sensores são restaurados pelo HA. Manter unique_id
+#   e entity_id nas atualizações; não apagar os sensores nem seu restore state.
+# • Os demais sensores apenas expõem os registros para gauges e estatísticas.
+# • Os gatilhos de estado ignoram alterações apenas de atributos (to: null).
+# • Atualização a cada minuto e em cada mudança das fontes relevantes.
+#
+# TEMPOS / PERÍODOS
+# • Internamente segundos, visualmente horas. Categorias mutuamente exclusivas.
+# • 'Imprimindo' segue o status da integração: pode incluir aquecimento se a
+#   integração já informar running; não existe inferência pela temperatura.
+# • Ociosa = online com estado parado/terminal conhecido; offline é separado.
+# • Online desconhecido, status não mapeado e intervalos do HA >90 s são
+#   'sem_dados'. Reinício não prolonga ficticiamente o estado anterior.
+# • Dia/mês seguem o fuso configurado no HA; semana começa segunda-feira.
+# • Viradas recortam o intervalo exatamente no início do período atual.
+# • O acumulado começa na instalação. Não importa histórico anterior.
+# • Ocupação = imprimindo / tempo classificado (inclui offline, exclui sem_dados).
+# • Dados do período anterior não ficam em atributos; evolução histórica usa
+#   estatísticas dos acumuladores numéricos (state_class: total_increasing).
+# • Em reinício, a lacuna é registrada como sem_dados; gráficos atribuem esse
+#   incremento ao momento de retorno. Tabelas recortam os períodos corretamente.
+#
+# CONTAGENS / LIMITAÇÕES DAS FONTES
+# • Um trabalho fica aberto ao observar impressão/preparação/pausa.
+# • Só uma transição terminal explícita fecha com sucesso/falha/cancelamento.
+# • finish persistente, reinício ou reconexão não incrementam novamente.
+# • 'failed' é Falhas/interrupções: Bambu pode usar o mesmo estado ao cancelar.
+# • 'error/fault' NÃO é término; pode ser recuperável, inclusive falta de material.
+# • Canceladas conta apenas cancelled/canceled explícitos. Nunca supor que
+#   idle/stop/stopped ou 100% de progresso significa conclusão/cancelamento.
+# • Ociosa por 120 s após trabalho aberto fecha como término não identificado.
+# • Ocorrências de erro = episódios off->on do sensor HMS/erro, sem notificações.
+#   Erro já ativo na instalação vira baseline; reconexão não cria novo episódio.
+# • Impressões inteiras durante HA offline não são recuperáveis; resultado visto
+#   após retorno é contado no período em que foi observado, não retrodatado.
+# • Sem um identificador exclusivo do job, trabalhos consecutivos sem qualquer
+#   estado terminal/ocioso observado não podem ser individualizados com certeza.
+#
+# MANUTENÇÃO
+# • Alteração funcional: v2.0; correção sem nova função: v1.1.
+# • Se novos valores aparecerem em status_original, revisar normalização e
+#   classificação terminal. Não converter todo estado desconhecido em ociosa.
+# • Não renomear os entity_ids r3d_*: Lovelace e sensores os referenciam.
+# • Não depende da retenção do Recorder para totais; gráficos dependem de os
+#   sensores numéricos r3d_*_total não estarem excluídos do Recorder.
+# ============================================================================
+
+input_select:
+  r3d_periodo:
+    name: Relatórios 3D • Período
+    icon: mdi:calendar-filter
+    options:
+    - Últimas 24h
+    - Semanal
+    - Mensal
+    - Acumulado
+
+  r3d_equipamento:
+    name: Relatórios 3D • Equipamento
+    icon: mdi:printer-3d
+    options:
+    - Frota
+    - Imp01
+    - Imp02
+    - Imp03
+    - Imp04
+    - Imp05
+
+template:
+  # --- IMP01: fontes, classificação e registro persistente ---
+  - triggers:
+    - trigger: homeassistant
+      event: start
+      id: inicio_ha
+    - trigger: time_pattern
+      minutes: /1
+      seconds: '0'
+      id: relogio
+    - trigger: state
+      entity_id:
+      - sensor.imp01_a1_print_status
+      - binary_sensor.imp01_a1_online
+      - binary_sensor.imp01_a1_hms_errors
+      to: null
+      id: mudanca
+    variables:
+      fonte_status: sensor.imp01_a1_print_status
+      fonte_online: binary_sensor.imp01_a1_online
+      fonte_erro: binary_sensor.imp01_a1_hms_errors
+      u1: false
+      ledger_entity: sensor.r3d_imp01_controle
+      prefixo_24h: sensor.r3d_imp01_24h_
+      estado_atual: |-
+        {% set s = states(fonte_status) | lower %}
+        {% set o = states(fonte_online) %}
+        {% if o == 'off' %}offline
+        {% elif o != 'on' or s in ['unknown','unavailable','none',''] %}sem_dados
+        {% elif s in ['finish','finished','complete','completed','success','idle','standby','ready','stop','stopped','cancelled','canceled'] %}ociosa
+        {% elif s in ['failed','error','fault','faulted'] %}erro
+        {% elif s in ['pause','paused'] or (u1 and is_state('binary_sensor.imp05_paused','on')) %}pausada
+        {% elif s in ['prepare','preparing','starting','slicing','init','initializing'] %}preparando
+        {% elif s in ['running','printing'] or (u1 and is_state('binary_sensor.imp05_printing','on')) %}imprimindo
+        {% else %}sem_dados{% endif %}
+    sensor:
+    - name: R3D IMP01 Controle
+      unique_id: r3d_imp01_controle
+      default_entity_id: sensor.r3d_imp01_controle
+      icon: mdi:printer-3d
+      state: '{{ estado_atual }}'
+      attributes:
+        versao: '1.0'
+        status_original: '{{ states(fonte_status) }}'
+        online_original: '{{ states(fonte_online) }}'
+        erro_original: '{{ states(fonte_erro) }}'
+        dados: |-
+          {# Núcleo v1.0: atualização atômica de um único dicionário restaurável. #}
+          {% set old = state_attr(ledger_entity, 'dados') or {} %}
+          {% set t = as_timestamp(now()) %}
+          {% set last = old.get('atualizado', t) | float(t) %}
+          {% set dt = [0, t - last] | max %}
+          {% set antigo = states(ledger_entity) %}
+          {% set categorias = ['imprimindo','preparando','pausada','ociosa','erro','offline','sem_dados'] %}
+          {# Não extrapolar o estado anterior durante reinício/travamento do HA. #}
+          {% set lacuna = trigger.id == 'inicio_ha' or dt > 90 %}
+          {% set categoria = antigo if antigo in categorias and not lacuna else 'sem_dados' %}
+          {% set bruto = states(fonte_status) | lower %}
+          {% set valido = states(fonte_online) == 'on' and bruto not in ['unknown','unavailable','none',''] %}
+          {% set fim_ok = valido and bruto in ['finish','finished','complete','completed','success'] %}
+          {# FAILED pode representar cancelamento na Bambu: NÃO prometer causa específica. #}
+          {% set fim_falha = valido and bruto == 'failed' %}
+          {% set fim_cancel = valido and bruto in ['cancelled','canceled'] %}
+          {% set ativo_agora = valido and estado_atual in ['imprimindo','preparando','pausada'] %}
+          {% set ativo = old.get('trabalho_aberto', false) %}
+          {% set ev = namespace(concluidas=0, interrompidas=0, canceladas=0, alertas=0, indefinidas=0) %}
+          {% if ativo and fim_ok %}{% set ev.concluidas = 1 %}
+          {% elif ativo and fim_falha %}{% set ev.interrompidas = 1 %}
+          {% elif ativo and fim_cancel %}{% set ev.canceladas = 1 %}{% endif %}
+          {# Fechar trabalho sem resultado apenas após 120 s de ociosidade contínua.
+             Não inferir conclusão por progresso=100, desaparecimento de arquivo ou idle. #}
+          {% set idle = old.get('ociosa_desde', 0) | float(0) %}
+          {% set ociosa_sem_fim = valido and estado_atual == 'ociosa' and not (fim_ok or fim_falha or fim_cancel) %}
+          {% set idle = (idle if idle > 0 and not lacuna else t) if ociosa_sem_fim and ativo else 0 %}
+          {% if ativo and idle > 0 and t - idle >= 120 %}{% set ev.indefinidas = 1 %}{% endif %}
+          {% set fechou = ev.concluidas + ev.interrompidas + ev.canceladas + ev.indefinidas > 0 %}
+          {% set aberto = false if fechou else (ativo or ativo_agora) %}
+          {# Baseline inicial não vira evento. Desconexão não zera o latch de erro.
+             Conta episódios OFF -> ON, não a quantidade de códigos de erro. #}
+          {% set erro_raw = states(fonte_erro) %}
+          {% set latch = old.get('erro_latch', 'na') %}
+          {% set erro_valido = states(fonte_online) == 'on' and erro_raw in ['on','off'] %}
+          {% if erro_valido and erro_raw == 'on' and latch == 'off' %}{% set ev.alertas = 1 %}{% endif %}
+          {% set latch = erro_raw if erro_valido else latch %}
+          {% set dia = now().replace(hour=0, minute=0, second=0, microsecond=0) %}
+          {% set semana = dia - timedelta(days=dia.weekday()) %}
+          {% set mes = dia.replace(day=1) %}
+          {% set inicio = old.get('inicio', t) | float(t) %}
+          {% set mapas = [('dia', dia.date() | string, as_timestamp(dia)),
+                          ('semana', semana.date() | string, as_timestamp(semana)),
+                          ('mes', mes.strftime('%Y-%m'), as_timestamp(mes)),
+                          ('total', 'acumulado', inicio)] %}
+          {% set ns = namespace(periodos={}) %}
+          {% for periodo, chave, comeco in mapas %}
+            {% set anterior = old.get('periodos', {}).get(periodo, {}) %}
+            {% set valores = anterior.get('valores', {}) if anterior.get('chave') == chave else {} %}
+            {# Interseção exata do intervalo com o período atual: não joga um minuto
+               inteiro do dia anterior no dia novo; independe de utility_meter/recorder. #}
+            {% set segundos = [0, t - ([last, comeco] | max)] | max %}
+            {% set v = namespace(d={}) %}
+            {% for k in categorias %}
+              {% set valor = (valores.get(k, 0) | float(0)) + (segundos if categoria == k else 0) %}
+              {% set v.d = dict(v.d, **{k: valor | round(6)}) %}
+            {% endfor %}
+            {% for k, incremento in [('concluidas',ev.concluidas),('interrompidas',ev.interrompidas),('canceladas',ev.canceladas),('alertas',ev.alertas),('indefinidas',ev.indefinidas)] %}
+              {% set v.d = dict(v.d, **{k: (valores.get(k, 0) | int(0)) + incremento}) %}
+            {% endfor %}
+            {% set ns.periodos = dict(ns.periodos, **{periodo: {'chave':chave,'valores':v.d}}) %}
+          {% endfor %}
+          {# v3.0: janela móvel das últimas 24 h ('h24'). Tempos vêm do history_stats
+             deste mesmo sensor (mesma fonte da timeline). Eventos ficam numa lista
+             curta de carimbos de tempo, descartados após 24 h. #}
+          {% set ev24 = namespace(l=[]) %}
+          {% for e in old.get('eventos24', []) %}{% if (e[0] | float(0)) > t - 86400 %}{% set ev24.l = ev24.l + [e] %}{% endif %}{% endfor %}
+          {% for k, inc in [('concluidas',ev.concluidas),('interrompidas',ev.interrompidas),('canceladas',ev.canceladas),('alertas',ev.alertas),('indefinidas',ev.indefinidas)] %}
+            {% if inc > 0 %}{% set ev24.l = ev24.l + [[t | int, k]] %}{% endif %}
+          {% endfor %}
+          {% set h = namespace(d={}) %}
+          {% for k in categorias %}
+            {% set h.d = dict(h.d, **{k: ((states(prefixo_24h ~ k) | float(0)) * 3600) | round(0)}) %}
+          {% endfor %}
+          {% for k in ['concluidas','interrompidas','canceladas','alertas','indefinidas'] %}
+            {% set c = namespace(n=0) %}
+            {% for e in ev24.l %}{% if e[1] == k %}{% set c.n = c.n + 1 %}{% endif %}{% endfor %}
+            {% set h.d = dict(h.d, **{k: c.n}) %}
+          {% endfor %}
+          {{ {'versao':'1.0','inicio':inicio,'atualizado':t,'trabalho_aberto':aberto,
+              'ociosa_desde':idle if aberto else 0,'erro_latch':latch,'eventos24':ev24.l,
+              'periodos':dict(ns.periodos, h24={'chave':'movel','valores':h.d})} }}
+
+  # --- IMP02: fontes, classificação e registro persistente ---
+  - triggers:
+    - trigger: homeassistant
+      event: start
+      id: inicio_ha
+    - trigger: time_pattern
+      minutes: /1
+      seconds: '0'
+      id: relogio
+    - trigger: state
+      entity_id:
+      - sensor.imp02_a1_print_status
+      - binary_sensor.imp02_a1_online
+      - binary_sensor.imp02_a1_hms_errors
+      to: null
+      id: mudanca
+    variables:
+      fonte_status: sensor.imp02_a1_print_status
+      fonte_online: binary_sensor.imp02_a1_online
+      fonte_erro: binary_sensor.imp02_a1_hms_errors
+      u1: false
+      ledger_entity: sensor.r3d_imp02_controle
+      prefixo_24h: sensor.r3d_imp02_24h_
+      estado_atual: |-
+        {% set s = states(fonte_status) | lower %}
+        {% set o = states(fonte_online) %}
+        {% if o == 'off' %}offline
+        {% elif o != 'on' or s in ['unknown','unavailable','none',''] %}sem_dados
+        {% elif s in ['finish','finished','complete','completed','success','idle','standby','ready','stop','stopped','cancelled','canceled'] %}ociosa
+        {% elif s in ['failed','error','fault','faulted'] %}erro
+        {% elif s in ['pause','paused'] or (u1 and is_state('binary_sensor.imp05_paused','on')) %}pausada
+        {% elif s in ['prepare','preparing','starting','slicing','init','initializing'] %}preparando
+        {% elif s in ['running','printing'] or (u1 and is_state('binary_sensor.imp05_printing','on')) %}imprimindo
+        {% else %}sem_dados{% endif %}
+    sensor:
+    - name: R3D IMP02 Controle
+      unique_id: r3d_imp02_controle
+      default_entity_id: sensor.r3d_imp02_controle
+      icon: mdi:printer-3d
+      state: '{{ estado_atual }}'
+      attributes:
+        versao: '1.0'
+        status_original: '{{ states(fonte_status) }}'
+        online_original: '{{ states(fonte_online) }}'
+        erro_original: '{{ states(fonte_erro) }}'
+        dados: |-
+          {# Núcleo v1.0: atualização atômica de um único dicionário restaurável. #}
+          {% set old = state_attr(ledger_entity, 'dados') or {} %}
+          {% set t = as_timestamp(now()) %}
+          {% set last = old.get('atualizado', t) | float(t) %}
+          {% set dt = [0, t - last] | max %}
+          {% set antigo = states(ledger_entity) %}
+          {% set categorias = ['imprimindo','preparando','pausada','ociosa','erro','offline','sem_dados'] %}
+          {# Não extrapolar o estado anterior durante reinício/travamento do HA. #}
+          {% set lacuna = trigger.id == 'inicio_ha' or dt > 90 %}
+          {% set categoria = antigo if antigo in categorias and not lacuna else 'sem_dados' %}
+          {% set bruto = states(fonte_status) | lower %}
+          {% set valido = states(fonte_online) == 'on' and bruto not in ['unknown','unavailable','none',''] %}
+          {% set fim_ok = valido and bruto in ['finish','finished','complete','completed','success'] %}
+          {# FAILED pode representar cancelamento na Bambu: NÃO prometer causa específica. #}
+          {% set fim_falha = valido and bruto == 'failed' %}
+          {% set fim_cancel = valido and bruto in ['cancelled','canceled'] %}
+          {% set ativo_agora = valido and estado_atual in ['imprimindo','preparando','pausada'] %}
+          {% set ativo = old.get('trabalho_aberto', false) %}
+          {% set ev = namespace(concluidas=0, interrompidas=0, canceladas=0, alertas=0, indefinidas=0) %}
+          {% if ativo and fim_ok %}{% set ev.concluidas = 1 %}
+          {% elif ativo and fim_falha %}{% set ev.interrompidas = 1 %}
+          {% elif ativo and fim_cancel %}{% set ev.canceladas = 1 %}{% endif %}
+          {# Fechar trabalho sem resultado apenas após 120 s de ociosidade contínua.
+             Não inferir conclusão por progresso=100, desaparecimento de arquivo ou idle. #}
+          {% set idle = old.get('ociosa_desde', 0) | float(0) %}
+          {% set ociosa_sem_fim = valido and estado_atual == 'ociosa' and not (fim_ok or fim_falha or fim_cancel) %}
+          {% set idle = (idle if idle > 0 and not lacuna else t) if ociosa_sem_fim and ativo else 0 %}
+          {% if ativo and idle > 0 and t - idle >= 120 %}{% set ev.indefinidas = 1 %}{% endif %}
+          {% set fechou = ev.concluidas + ev.interrompidas + ev.canceladas + ev.indefinidas > 0 %}
+          {% set aberto = false if fechou else (ativo or ativo_agora) %}
+          {# Baseline inicial não vira evento. Desconexão não zera o latch de erro.
+             Conta episódios OFF -> ON, não a quantidade de códigos de erro. #}
+          {% set erro_raw = states(fonte_erro) %}
+          {% set latch = old.get('erro_latch', 'na') %}
+          {% set erro_valido = states(fonte_online) == 'on' and erro_raw in ['on','off'] %}
+          {% if erro_valido and erro_raw == 'on' and latch == 'off' %}{% set ev.alertas = 1 %}{% endif %}
+          {% set latch = erro_raw if erro_valido else latch %}
+          {% set dia = now().replace(hour=0, minute=0, second=0, microsecond=0) %}
+          {% set semana = dia - timedelta(days=dia.weekday()) %}
+          {% set mes = dia.replace(day=1) %}
+          {% set inicio = old.get('inicio', t) | float(t) %}
+          {% set mapas = [('dia', dia.date() | string, as_timestamp(dia)),
+                          ('semana', semana.date() | string, as_timestamp(semana)),
+                          ('mes', mes.strftime('%Y-%m'), as_timestamp(mes)),
+                          ('total', 'acumulado', inicio)] %}
+          {% set ns = namespace(periodos={}) %}
+          {% for periodo, chave, comeco in mapas %}
+            {% set anterior = old.get('periodos', {}).get(periodo, {}) %}
+            {% set valores = anterior.get('valores', {}) if anterior.get('chave') == chave else {} %}
+            {# Interseção exata do intervalo com o período atual: não joga um minuto
+               inteiro do dia anterior no dia novo; independe de utility_meter/recorder. #}
+            {% set segundos = [0, t - ([last, comeco] | max)] | max %}
+            {% set v = namespace(d={}) %}
+            {% for k in categorias %}
+              {% set valor = (valores.get(k, 0) | float(0)) + (segundos if categoria == k else 0) %}
+              {% set v.d = dict(v.d, **{k: valor | round(6)}) %}
+            {% endfor %}
+            {% for k, incremento in [('concluidas',ev.concluidas),('interrompidas',ev.interrompidas),('canceladas',ev.canceladas),('alertas',ev.alertas),('indefinidas',ev.indefinidas)] %}
+              {% set v.d = dict(v.d, **{k: (valores.get(k, 0) | int(0)) + incremento}) %}
+            {% endfor %}
+            {% set ns.periodos = dict(ns.periodos, **{periodo: {'chave':chave,'valores':v.d}}) %}
+          {% endfor %}
+          {# v3.0: janela móvel das últimas 24 h ('h24'). Tempos vêm do history_stats
+             deste mesmo sensor (mesma fonte da timeline). Eventos ficam numa lista
+             curta de carimbos de tempo, descartados após 24 h. #}
+          {% set ev24 = namespace(l=[]) %}
+          {% for e in old.get('eventos24', []) %}{% if (e[0] | float(0)) > t - 86400 %}{% set ev24.l = ev24.l + [e] %}{% endif %}{% endfor %}
+          {% for k, inc in [('concluidas',ev.concluidas),('interrompidas',ev.interrompidas),('canceladas',ev.canceladas),('alertas',ev.alertas),('indefinidas',ev.indefinidas)] %}
+            {% if inc > 0 %}{% set ev24.l = ev24.l + [[t | int, k]] %}{% endif %}
+          {% endfor %}
+          {% set h = namespace(d={}) %}
+          {% for k in categorias %}
+            {% set h.d = dict(h.d, **{k: ((states(prefixo_24h ~ k) | float(0)) * 3600) | round(0)}) %}
+          {% endfor %}
+          {% for k in ['concluidas','interrompidas','canceladas','alertas','indefinidas'] %}
+            {% set c = namespace(n=0) %}
+            {% for e in ev24.l %}{% if e[1] == k %}{% set c.n = c.n + 1 %}{% endif %}{% endfor %}
+            {% set h.d = dict(h.d, **{k: c.n}) %}
+          {% endfor %}
+          {{ {'versao':'1.0','inicio':inicio,'atualizado':t,'trabalho_aberto':aberto,
+              'ociosa_desde':idle if aberto else 0,'erro_latch':latch,'eventos24':ev24.l,
+              'periodos':dict(ns.periodos, h24={'chave':'movel','valores':h.d})} }}
+
+  # --- IMP03: fontes, classificação e registro persistente ---
+  - triggers:
+    - trigger: homeassistant
+      event: start
+      id: inicio_ha
+    - trigger: time_pattern
+      minutes: /1
+      seconds: '0'
+      id: relogio
+    - trigger: state
+      entity_id:
+      - sensor.imp03_a1_print_status
+      - binary_sensor.imp03_a1_online
+      - binary_sensor.imp03_a1_hms_errors
+      to: null
+      id: mudanca
+    variables:
+      fonte_status: sensor.imp03_a1_print_status
+      fonte_online: binary_sensor.imp03_a1_online
+      fonte_erro: binary_sensor.imp03_a1_hms_errors
+      u1: false
+      ledger_entity: sensor.r3d_imp03_controle
+      prefixo_24h: sensor.r3d_imp03_24h_
+      estado_atual: |-
+        {% set s = states(fonte_status) | lower %}
+        {% set o = states(fonte_online) %}
+        {% if o == 'off' %}offline
+        {% elif o != 'on' or s in ['unknown','unavailable','none',''] %}sem_dados
+        {% elif s in ['finish','finished','complete','completed','success','idle','standby','ready','stop','stopped','cancelled','canceled'] %}ociosa
+        {% elif s in ['failed','error','fault','faulted'] %}erro
+        {% elif s in ['pause','paused'] or (u1 and is_state('binary_sensor.imp05_paused','on')) %}pausada
+        {% elif s in ['prepare','preparing','starting','slicing','init','initializing'] %}preparando
+        {% elif s in ['running','printing'] or (u1 and is_state('binary_sensor.imp05_printing','on')) %}imprimindo
+        {% else %}sem_dados{% endif %}
+    sensor:
+    - name: R3D IMP03 Controle
+      unique_id: r3d_imp03_controle
+      default_entity_id: sensor.r3d_imp03_controle
+      icon: mdi:printer-3d
+      state: '{{ estado_atual }}'
+      attributes:
+        versao: '1.0'
+        status_original: '{{ states(fonte_status) }}'
+        online_original: '{{ states(fonte_online) }}'
+        erro_original: '{{ states(fonte_erro) }}'
+        dados: |-
+          {# Núcleo v1.0: atualização atômica de um único dicionário restaurável. #}
+          {% set old = state_attr(ledger_entity, 'dados') or {} %}
+          {% set t = as_timestamp(now()) %}
+          {% set last = old.get('atualizado', t) | float(t) %}
+          {% set dt = [0, t - last] | max %}
+          {% set antigo = states(ledger_entity) %}
+          {% set categorias = ['imprimindo','preparando','pausada','ociosa','erro','offline','sem_dados'] %}
+          {# Não extrapolar o estado anterior durante reinício/travamento do HA. #}
+          {% set lacuna = trigger.id == 'inicio_ha' or dt > 90 %}
+          {% set categoria = antigo if antigo in categorias and not lacuna else 'sem_dados' %}
+          {% set bruto = states(fonte_status) | lower %}
+          {% set valido = states(fonte_online) == 'on' and bruto not in ['unknown','unavailable','none',''] %}
+          {% set fim_ok = valido and bruto in ['finish','finished','complete','completed','success'] %}
+          {# FAILED pode representar cancelamento na Bambu: NÃO prometer causa específica. #}
+          {% set fim_falha = valido and bruto == 'failed' %}
+          {% set fim_cancel = valido and bruto in ['cancelled','canceled'] %}
+          {% set ativo_agora = valido and estado_atual in ['imprimindo','preparando','pausada'] %}
+          {% set ativo = old.get('trabalho_aberto', false) %}
+          {% set ev = namespace(concluidas=0, interrompidas=0, canceladas=0, alertas=0, indefinidas=0) %}
+          {% if ativo and fim_ok %}{% set ev.concluidas = 1 %}
+          {% elif ativo and fim_falha %}{% set ev.interrompidas = 1 %}
+          {% elif ativo and fim_cancel %}{% set ev.canceladas = 1 %}{% endif %}
+          {# Fechar trabalho sem resultado apenas após 120 s de ociosidade contínua.
+             Não inferir conclusão por progresso=100, desaparecimento de arquivo ou idle. #}
+          {% set idle = old.get('ociosa_desde', 0) | float(0) %}
+          {% set ociosa_sem_fim = valido and estado_atual == 'ociosa' and not (fim_ok or fim_falha or fim_cancel) %}
+          {% set idle = (idle if idle > 0 and not lacuna else t) if ociosa_sem_fim and ativo else 0 %}
+          {% if ativo and idle > 0 and t - idle >= 120 %}{% set ev.indefinidas = 1 %}{% endif %}
+          {% set fechou = ev.concluidas + ev.interrompidas + ev.canceladas + ev.indefinidas > 0 %}
+          {% set aberto = false if fechou else (ativo or ativo_agora) %}
+          {# Baseline inicial não vira evento. Desconexão não zera o latch de erro.
+             Conta episódios OFF -> ON, não a quantidade de códigos de erro. #}
+          {% set erro_raw = states(fonte_erro) %}
+          {% set latch = old.get('erro_latch', 'na') %}
+          {% set erro_valido = states(fonte_online) == 'on' and erro_raw in ['on','off'] %}
+          {% if erro_valido and erro_raw == 'on' and latch == 'off' %}{% set ev.alertas = 1 %}{% endif %}
+          {% set latch = erro_raw if erro_valido else latch %}
+          {% set dia = now().replace(hour=0, minute=0, second=0, microsecond=0) %}
+          {% set semana = dia - timedelta(days=dia.weekday()) %}
+          {% set mes = dia.replace(day=1) %}
+          {% set inicio = old.get('inicio', t) | float(t) %}
+          {% set mapas = [('dia', dia.date() | string, as_timestamp(dia)),
+                          ('semana', semana.date() | string, as_timestamp(semana)),
+                          ('mes', mes.strftime('%Y-%m'), as_timestamp(mes)),
+                          ('total', 'acumulado', inicio)] %}
+          {% set ns = namespace(periodos={}) %}
+          {% for periodo, chave, comeco in mapas %}
+            {% set anterior = old.get('periodos', {}).get(periodo, {}) %}
+            {% set valores = anterior.get('valores', {}) if anterior.get('chave') == chave else {} %}
+            {# Interseção exata do intervalo com o período atual: não joga um minuto
+               inteiro do dia anterior no dia novo; independe de utility_meter/recorder. #}
+            {% set segundos = [0, t - ([last, comeco] | max)] | max %}
+            {% set v = namespace(d={}) %}
+            {% for k in categorias %}
+              {% set valor = (valores.get(k, 0) | float(0)) + (segundos if categoria == k else 0) %}
+              {% set v.d = dict(v.d, **{k: valor | round(6)}) %}
+            {% endfor %}
+            {% for k, incremento in [('concluidas',ev.concluidas),('interrompidas',ev.interrompidas),('canceladas',ev.canceladas),('alertas',ev.alertas),('indefinidas',ev.indefinidas)] %}
+              {% set v.d = dict(v.d, **{k: (valores.get(k, 0) | int(0)) + incremento}) %}
+            {% endfor %}
+            {% set ns.periodos = dict(ns.periodos, **{periodo: {'chave':chave,'valores':v.d}}) %}
+          {% endfor %}
+          {# v3.0: janela móvel das últimas 24 h ('h24'). Tempos vêm do history_stats
+             deste mesmo sensor (mesma fonte da timeline). Eventos ficam numa lista
+             curta de carimbos de tempo, descartados após 24 h. #}
+          {% set ev24 = namespace(l=[]) %}
+          {% for e in old.get('eventos24', []) %}{% if (e[0] | float(0)) > t - 86400 %}{% set ev24.l = ev24.l + [e] %}{% endif %}{% endfor %}
+          {% for k, inc in [('concluidas',ev.concluidas),('interrompidas',ev.interrompidas),('canceladas',ev.canceladas),('alertas',ev.alertas),('indefinidas',ev.indefinidas)] %}
+            {% if inc > 0 %}{% set ev24.l = ev24.l + [[t | int, k]] %}{% endif %}
+          {% endfor %}
+          {% set h = namespace(d={}) %}
+          {% for k in categorias %}
+            {% set h.d = dict(h.d, **{k: ((states(prefixo_24h ~ k) | float(0)) * 3600) | round(0)}) %}
+          {% endfor %}
+          {% for k in ['concluidas','interrompidas','canceladas','alertas','indefinidas'] %}
+            {% set c = namespace(n=0) %}
+            {% for e in ev24.l %}{% if e[1] == k %}{% set c.n = c.n + 1 %}{% endif %}{% endfor %}
+            {% set h.d = dict(h.d, **{k: c.n}) %}
+          {% endfor %}
+          {{ {'versao':'1.0','inicio':inicio,'atualizado':t,'trabalho_aberto':aberto,
+              'ociosa_desde':idle if aberto else 0,'erro_latch':latch,'eventos24':ev24.l,
+              'periodos':dict(ns.periodos, h24={'chave':'movel','valores':h.d})} }}
+
+  # --- IMP04: fontes, classificação e registro persistente ---
+  - triggers:
+    - trigger: homeassistant
+      event: start
+      id: inicio_ha
+    - trigger: time_pattern
+      minutes: /1
+      seconds: '0'
+      id: relogio
+    - trigger: state
+      entity_id:
+      - sensor.imp04_a1_print_status
+      - binary_sensor.imp04_a1_online
+      - binary_sensor.imp04_a1_hms_errors
+      to: null
+      id: mudanca
+    variables:
+      fonte_status: sensor.imp04_a1_print_status
+      fonte_online: binary_sensor.imp04_a1_online
+      fonte_erro: binary_sensor.imp04_a1_hms_errors
+      u1: false
+      ledger_entity: sensor.r3d_imp04_controle
+      prefixo_24h: sensor.r3d_imp04_24h_
+      estado_atual: |-
+        {% set s = states(fonte_status) | lower %}
+        {% set o = states(fonte_online) %}
+        {% if o == 'off' %}offline
+        {% elif o != 'on' or s in ['unknown','unavailable','none',''] %}sem_dados
+        {% elif s in ['finish','finished','complete','completed','success','idle','standby','ready','stop','stopped','cancelled','canceled'] %}ociosa
+        {% elif s in ['failed','error','fault','faulted'] %}erro
+        {% elif s in ['pause','paused'] or (u1 and is_state('binary_sensor.imp05_paused','on')) %}pausada
+        {% elif s in ['prepare','preparing','starting','slicing','init','initializing'] %}preparando
+        {% elif s in ['running','printing'] or (u1 and is_state('binary_sensor.imp05_printing','on')) %}imprimindo
+        {% else %}sem_dados{% endif %}
+    sensor:
+    - name: R3D IMP04 Controle
+      unique_id: r3d_imp04_controle
+      default_entity_id: sensor.r3d_imp04_controle
+      icon: mdi:printer-3d
+      state: '{{ estado_atual }}'
+      attributes:
+        versao: '1.0'
+        status_original: '{{ states(fonte_status) }}'
+        online_original: '{{ states(fonte_online) }}'
+        erro_original: '{{ states(fonte_erro) }}'
+        dados: |-
+          {# Núcleo v1.0: atualização atômica de um único dicionário restaurável. #}
+          {% set old = state_attr(ledger_entity, 'dados') or {} %}
+          {% set t = as_timestamp(now()) %}
+          {% set last = old.get('atualizado', t) | float(t) %}
+          {% set dt = [0, t - last] | max %}
+          {% set antigo = states(ledger_entity) %}
+          {% set categorias = ['imprimindo','preparando','pausada','ociosa','erro','offline','sem_dados'] %}
+          {# Não extrapolar o estado anterior durante reinício/travamento do HA. #}
+          {% set lacuna = trigger.id == 'inicio_ha' or dt > 90 %}
+          {% set categoria = antigo if antigo in categorias and not lacuna else 'sem_dados' %}
+          {% set bruto = states(fonte_status) | lower %}
+          {% set valido = states(fonte_online) == 'on' and bruto not in ['unknown','unavailable','none',''] %}
+          {% set fim_ok = valido and bruto in ['finish','finished','complete','completed','success'] %}
+          {# FAILED pode representar cancelamento na Bambu: NÃO prometer causa específica. #}
+          {% set fim_falha = valido and bruto == 'failed' %}
+          {% set fim_cancel = valido and bruto in ['cancelled','canceled'] %}
+          {% set ativo_agora = valido and estado_atual in ['imprimindo','preparando','pausada'] %}
+          {% set ativo = old.get('trabalho_aberto', false) %}
+          {% set ev = namespace(concluidas=0, interrompidas=0, canceladas=0, alertas=0, indefinidas=0) %}
+          {% if ativo and fim_ok %}{% set ev.concluidas = 1 %}
+          {% elif ativo and fim_falha %}{% set ev.interrompidas = 1 %}
+          {% elif ativo and fim_cancel %}{% set ev.canceladas = 1 %}{% endif %}
+          {# Fechar trabalho sem resultado apenas após 120 s de ociosidade contínua.
+             Não inferir conclusão por progresso=100, desaparecimento de arquivo ou idle. #}
+          {% set idle = old.get('ociosa_desde', 0) | float(0) %}
+          {% set ociosa_sem_fim = valido and estado_atual == 'ociosa' and not (fim_ok or fim_falha or fim_cancel) %}
+          {% set idle = (idle if idle > 0 and not lacuna else t) if ociosa_sem_fim and ativo else 0 %}
+          {% if ativo and idle > 0 and t - idle >= 120 %}{% set ev.indefinidas = 1 %}{% endif %}
+          {% set fechou = ev.concluidas + ev.interrompidas + ev.canceladas + ev.indefinidas > 0 %}
+          {% set aberto = false if fechou else (ativo or ativo_agora) %}
+          {# Baseline inicial não vira evento. Desconexão não zera o latch de erro.
+             Conta episódios OFF -> ON, não a quantidade de códigos de erro. #}
+          {% set erro_raw = states(fonte_erro) %}
+          {% set latch = old.get('erro_latch', 'na') %}
+          {% set erro_valido = states(fonte_online) == 'on' and erro_raw in ['on','off'] %}
+          {% if erro_valido and erro_raw == 'on' and latch == 'off' %}{% set ev.alertas = 1 %}{% endif %}
+          {% set latch = erro_raw if erro_valido else latch %}
+          {% set dia = now().replace(hour=0, minute=0, second=0, microsecond=0) %}
+          {% set semana = dia - timedelta(days=dia.weekday()) %}
+          {% set mes = dia.replace(day=1) %}
+          {% set inicio = old.get('inicio', t) | float(t) %}
+          {% set mapas = [('dia', dia.date() | string, as_timestamp(dia)),
+                          ('semana', semana.date() | string, as_timestamp(semana)),
+                          ('mes', mes.strftime('%Y-%m'), as_timestamp(mes)),
+                          ('total', 'acumulado', inicio)] %}
+          {% set ns = namespace(periodos={}) %}
+          {% for periodo, chave, comeco in mapas %}
+            {% set anterior = old.get('periodos', {}).get(periodo, {}) %}
+            {% set valores = anterior.get('valores', {}) if anterior.get('chave') == chave else {} %}
+            {# Interseção exata do intervalo com o período atual: não joga um minuto
+               inteiro do dia anterior no dia novo; independe de utility_meter/recorder. #}
+            {% set segundos = [0, t - ([last, comeco] | max)] | max %}
+            {% set v = namespace(d={}) %}
+            {% for k in categorias %}
+              {% set valor = (valores.get(k, 0) | float(0)) + (segundos if categoria == k else 0) %}
+              {% set v.d = dict(v.d, **{k: valor | round(6)}) %}
+            {% endfor %}
+            {% for k, incremento in [('concluidas',ev.concluidas),('interrompidas',ev.interrompidas),('canceladas',ev.canceladas),('alertas',ev.alertas),('indefinidas',ev.indefinidas)] %}
+              {% set v.d = dict(v.d, **{k: (valores.get(k, 0) | int(0)) + incremento}) %}
+            {% endfor %}
+            {% set ns.periodos = dict(ns.periodos, **{periodo: {'chave':chave,'valores':v.d}}) %}
+          {% endfor %}
+          {# v3.0: janela móvel das últimas 24 h ('h24'). Tempos vêm do history_stats
+             deste mesmo sensor (mesma fonte da timeline). Eventos ficam numa lista
+             curta de carimbos de tempo, descartados após 24 h. #}
+          {% set ev24 = namespace(l=[]) %}
+          {% for e in old.get('eventos24', []) %}{% if (e[0] | float(0)) > t - 86400 %}{% set ev24.l = ev24.l + [e] %}{% endif %}{% endfor %}
+          {% for k, inc in [('concluidas',ev.concluidas),('interrompidas',ev.interrompidas),('canceladas',ev.canceladas),('alertas',ev.alertas),('indefinidas',ev.indefinidas)] %}
+            {% if inc > 0 %}{% set ev24.l = ev24.l + [[t | int, k]] %}{% endif %}
+          {% endfor %}
+          {% set h = namespace(d={}) %}
+          {% for k in categorias %}
+            {% set h.d = dict(h.d, **{k: ((states(prefixo_24h ~ k) | float(0)) * 3600) | round(0)}) %}
+          {% endfor %}
+          {% for k in ['concluidas','interrompidas','canceladas','alertas','indefinidas'] %}
+            {% set c = namespace(n=0) %}
+            {% for e in ev24.l %}{% if e[1] == k %}{% set c.n = c.n + 1 %}{% endif %}{% endfor %}
+            {% set h.d = dict(h.d, **{k: c.n}) %}
+          {% endfor %}
+          {{ {'versao':'1.0','inicio':inicio,'atualizado':t,'trabalho_aberto':aberto,
+              'ociosa_desde':idle if aberto else 0,'erro_latch':latch,'eventos24':ev24.l,
+              'periodos':dict(ns.periodos, h24={'chave':'movel','valores':h.d})} }}
+
+  # --- IMP05: fontes, classificação e registro persistente ---
+  - triggers:
+    - trigger: homeassistant
+      event: start
+      id: inicio_ha
+    - trigger: time_pattern
+      minutes: /1
+      seconds: '0'
+      id: relogio
+    - trigger: state
+      entity_id:
+      - sensor.imp05_print_state
+      - binary_sensor.impressora05_online_dashboard
+      - binary_sensor.imp05_error
+      - binary_sensor.imp05_printing
+      - binary_sensor.imp05_paused
+      to: null
+      id: mudanca
+    variables:
+      fonte_status: sensor.imp05_print_state
+      fonte_online: binary_sensor.impressora05_online_dashboard
+      fonte_erro: binary_sensor.imp05_error
+      u1: true
+      ledger_entity: sensor.r3d_imp05_controle
+      prefixo_24h: sensor.r3d_imp05_24h_
+      estado_atual: |-
+        {% set s = states(fonte_status) | lower %}
+        {% set o = states(fonte_online) %}
+        {% if o == 'off' %}offline
+        {% elif o != 'on' or s in ['unknown','unavailable','none',''] %}sem_dados
+        {% elif s in ['finish','finished','complete','completed','success','idle','standby','ready','stop','stopped','cancelled','canceled'] %}ociosa
+        {% elif s in ['failed','error','fault','faulted'] %}erro
+        {% elif s in ['pause','paused'] or (u1 and is_state('binary_sensor.imp05_paused','on')) %}pausada
+        {% elif s in ['prepare','preparing','starting','slicing','init','initializing'] %}preparando
+        {% elif s in ['running','printing'] or (u1 and is_state('binary_sensor.imp05_printing','on')) %}imprimindo
+        {% else %}sem_dados{% endif %}
+    sensor:
+    - name: R3D IMP05 Controle
+      unique_id: r3d_imp05_controle
+      default_entity_id: sensor.r3d_imp05_controle
+      icon: mdi:printer-3d
+      state: '{{ estado_atual }}'
+      attributes:
+        versao: '1.0'
+        status_original: '{{ states(fonte_status) }}'
+        online_original: '{{ states(fonte_online) }}'
+        erro_original: '{{ states(fonte_erro) }}'
+        dados: |-
+          {# Núcleo v1.0: atualização atômica de um único dicionário restaurável. #}
+          {% set old = state_attr(ledger_entity, 'dados') or {} %}
+          {% set t = as_timestamp(now()) %}
+          {% set last = old.get('atualizado', t) | float(t) %}
+          {% set dt = [0, t - last] | max %}
+          {% set antigo = states(ledger_entity) %}
+          {% set categorias = ['imprimindo','preparando','pausada','ociosa','erro','offline','sem_dados'] %}
+          {# Não extrapolar o estado anterior durante reinício/travamento do HA. #}
+          {% set lacuna = trigger.id == 'inicio_ha' or dt > 90 %}
+          {% set categoria = antigo if antigo in categorias and not lacuna else 'sem_dados' %}
+          {% set bruto = states(fonte_status) | lower %}
+          {% set valido = states(fonte_online) == 'on' and bruto not in ['unknown','unavailable','none',''] %}
+          {% set fim_ok = valido and bruto in ['finish','finished','complete','completed','success'] %}
+          {# FAILED pode representar cancelamento na Bambu: NÃO prometer causa específica. #}
+          {% set fim_falha = valido and bruto == 'failed' %}
+          {% set fim_cancel = valido and bruto in ['cancelled','canceled'] %}
+          {% set ativo_agora = valido and estado_atual in ['imprimindo','preparando','pausada'] %}
+          {% set ativo = old.get('trabalho_aberto', false) %}
+          {% set ev = namespace(concluidas=0, interrompidas=0, canceladas=0, alertas=0, indefinidas=0) %}
+          {% if ativo and fim_ok %}{% set ev.concluidas = 1 %}
+          {% elif ativo and fim_falha %}{% set ev.interrompidas = 1 %}
+          {% elif ativo and fim_cancel %}{% set ev.canceladas = 1 %}{% endif %}
+          {# Fechar trabalho sem resultado apenas após 120 s de ociosidade contínua.
+             Não inferir conclusão por progresso=100, desaparecimento de arquivo ou idle. #}
+          {% set idle = old.get('ociosa_desde', 0) | float(0) %}
+          {% set ociosa_sem_fim = valido and estado_atual == 'ociosa' and not (fim_ok or fim_falha or fim_cancel) %}
+          {% set idle = (idle if idle > 0 and not lacuna else t) if ociosa_sem_fim and ativo else 0 %}
+          {% if ativo and idle > 0 and t - idle >= 120 %}{% set ev.indefinidas = 1 %}{% endif %}
+          {% set fechou = ev.concluidas + ev.interrompidas + ev.canceladas + ev.indefinidas > 0 %}
+          {% set aberto = false if fechou else (ativo or ativo_agora) %}
+          {# Baseline inicial não vira evento. Desconexão não zera o latch de erro.
+             Conta episódios OFF -> ON, não a quantidade de códigos de erro. #}
+          {% set erro_raw = states(fonte_erro) %}
+          {% set latch = old.get('erro_latch', 'na') %}
+          {% set erro_valido = states(fonte_online) == 'on' and erro_raw in ['on','off'] %}
+          {% if erro_valido and erro_raw == 'on' and latch == 'off' %}{% set ev.alertas = 1 %}{% endif %}
+          {% set latch = erro_raw if erro_valido else latch %}
+          {% set dia = now().replace(hour=0, minute=0, second=0, microsecond=0) %}
+          {% set semana = dia - timedelta(days=dia.weekday()) %}
+          {% set mes = dia.replace(day=1) %}
+          {% set inicio = old.get('inicio', t) | float(t) %}
+          {% set mapas = [('dia', dia.date() | string, as_timestamp(dia)),
+                          ('semana', semana.date() | string, as_timestamp(semana)),
+                          ('mes', mes.strftime('%Y-%m'), as_timestamp(mes)),
+                          ('total', 'acumulado', inicio)] %}
+          {% set ns = namespace(periodos={}) %}
+          {% for periodo, chave, comeco in mapas %}
+            {% set anterior = old.get('periodos', {}).get(periodo, {}) %}
+            {% set valores = anterior.get('valores', {}) if anterior.get('chave') == chave else {} %}
+            {# Interseção exata do intervalo com o período atual: não joga um minuto
+               inteiro do dia anterior no dia novo; independe de utility_meter/recorder. #}
+            {% set segundos = [0, t - ([last, comeco] | max)] | max %}
+            {% set v = namespace(d={}) %}
+            {% for k in categorias %}
+              {% set valor = (valores.get(k, 0) | float(0)) + (segundos if categoria == k else 0) %}
+              {% set v.d = dict(v.d, **{k: valor | round(6)}) %}
+            {% endfor %}
+            {% for k, incremento in [('concluidas',ev.concluidas),('interrompidas',ev.interrompidas),('canceladas',ev.canceladas),('alertas',ev.alertas),('indefinidas',ev.indefinidas)] %}
+              {% set v.d = dict(v.d, **{k: (valores.get(k, 0) | int(0)) + incremento}) %}
+            {% endfor %}
+            {% set ns.periodos = dict(ns.periodos, **{periodo: {'chave':chave,'valores':v.d}}) %}
+          {% endfor %}
+          {# v3.0: janela móvel das últimas 24 h ('h24'). Tempos vêm do history_stats
+             deste mesmo sensor (mesma fonte da timeline). Eventos ficam numa lista
+             curta de carimbos de tempo, descartados após 24 h. #}
+          {% set ev24 = namespace(l=[]) %}
+          {% for e in old.get('eventos24', []) %}{% if (e[0] | float(0)) > t - 86400 %}{% set ev24.l = ev24.l + [e] %}{% endif %}{% endfor %}
+          {% for k, inc in [('concluidas',ev.concluidas),('interrompidas',ev.interrompidas),('canceladas',ev.canceladas),('alertas',ev.alertas),('indefinidas',ev.indefinidas)] %}
+            {% if inc > 0 %}{% set ev24.l = ev24.l + [[t | int, k]] %}{% endif %}
+          {% endfor %}
+          {% set h = namespace(d={}) %}
+          {% for k in categorias %}
+            {% set h.d = dict(h.d, **{k: ((states(prefixo_24h ~ k) | float(0)) * 3600) | round(0)}) %}
+          {% endfor %}
+          {% for k in ['concluidas','interrompidas','canceladas','alertas','indefinidas'] %}
+            {% set c = namespace(n=0) %}
+            {% for e in ev24.l %}{% if e[1] == k %}{% set c.n = c.n + 1 %}{% endif %}{% endfor %}
+            {% set h.d = dict(h.d, **{k: c.n}) %}
+          {% endfor %}
+          {{ {'versao':'1.0','inicio':inicio,'atualizado':t,'trabalho_aberto':aberto,
+              'ociosa_desde':idle if aberto else 0,'erro_latch':latch,'eventos24':ev24.l,
+              'periodos':dict(ns.periodos, h24={'chave':'movel','valores':h.d})} }}
+
+  # --- Sensores de estatísticas, ocupação e filtro compartilhado ---
+  - sensor:
+    - name: R3D IMP01 Imprimindo total
+      unique_id: r3d_imp01_imprimindo_total
+      default_entity_id: sensor.r3d_imp01_imprimindo_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp01_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('imprimindo',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP01 Preparando total
+      unique_id: r3d_imp01_preparando_total
+      default_entity_id: sensor.r3d_imp01_preparando_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp01_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('preparando',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP01 Pausada total
+      unique_id: r3d_imp01_pausada_total
+      default_entity_id: sensor.r3d_imp01_pausada_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp01_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('pausada',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP01 Ociosa total
+      unique_id: r3d_imp01_ociosa_total
+      default_entity_id: sensor.r3d_imp01_ociosa_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp01_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('ociosa',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP01 Em erro total
+      unique_id: r3d_imp01_erro_total
+      default_entity_id: sensor.r3d_imp01_erro_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp01_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('erro',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP01 Offline total
+      unique_id: r3d_imp01_offline_total
+      default_entity_id: sensor.r3d_imp01_offline_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp01_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('offline',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP01 Sem dados total
+      unique_id: r3d_imp01_sem_dados_total
+      default_entity_id: sensor.r3d_imp01_sem_dados_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp01_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('sem_dados',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP01 Concluídas total
+      unique_id: r3d_imp01_concluidas_total
+      default_entity_id: sensor.r3d_imp01_concluidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp01_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('concluidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP01 Falhas/interrupções total
+      unique_id: r3d_imp01_interrompidas_total
+      default_entity_id: sensor.r3d_imp01_interrompidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp01_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('interrompidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP01 Canceladas explícitas total
+      unique_id: r3d_imp01_canceladas_total
+      default_entity_id: sensor.r3d_imp01_canceladas_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp01_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('canceladas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP01 Ocorrências de erro total
+      unique_id: r3d_imp01_alertas_total
+      default_entity_id: sensor.r3d_imp01_alertas_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp01_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('alertas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: ocorrências
+      icon: mdi:counter
+    - name: R3D IMP01 Término não identificado total
+      unique_id: r3d_imp01_indefinidas_total
+      default_entity_id: sensor.r3d_imp01_indefinidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp01_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('indefinidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP01 Ocupação Hoje
+      unique_id: r3d_imp01_ocupacao_dia
+      default_entity_id: sensor.r3d_imp01_ocupacao_dia
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp01_controle','dados') or {}).get('periodos',{}).get('dia',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP01 Ocupação Semana
+      unique_id: r3d_imp01_ocupacao_semana
+      default_entity_id: sensor.r3d_imp01_ocupacao_semana
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp01_controle','dados') or {}).get('periodos',{}).get('semana',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP01 Ocupação Mês
+      unique_id: r3d_imp01_ocupacao_mes
+      default_entity_id: sensor.r3d_imp01_ocupacao_mes
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp01_controle','dados') or {}).get('periodos',{}).get('mes',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP01 Ocupação Acumulado
+      unique_id: r3d_imp01_ocupacao_total
+      default_entity_id: sensor.r3d_imp01_ocupacao_total
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp01_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP02 Imprimindo total
+      unique_id: r3d_imp02_imprimindo_total
+      default_entity_id: sensor.r3d_imp02_imprimindo_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp02_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('imprimindo',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP02 Preparando total
+      unique_id: r3d_imp02_preparando_total
+      default_entity_id: sensor.r3d_imp02_preparando_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp02_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('preparando',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP02 Pausada total
+      unique_id: r3d_imp02_pausada_total
+      default_entity_id: sensor.r3d_imp02_pausada_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp02_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('pausada',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP02 Ociosa total
+      unique_id: r3d_imp02_ociosa_total
+      default_entity_id: sensor.r3d_imp02_ociosa_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp02_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('ociosa',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP02 Em erro total
+      unique_id: r3d_imp02_erro_total
+      default_entity_id: sensor.r3d_imp02_erro_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp02_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('erro',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP02 Offline total
+      unique_id: r3d_imp02_offline_total
+      default_entity_id: sensor.r3d_imp02_offline_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp02_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('offline',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP02 Sem dados total
+      unique_id: r3d_imp02_sem_dados_total
+      default_entity_id: sensor.r3d_imp02_sem_dados_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp02_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('sem_dados',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP02 Concluídas total
+      unique_id: r3d_imp02_concluidas_total
+      default_entity_id: sensor.r3d_imp02_concluidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp02_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('concluidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP02 Falhas/interrupções total
+      unique_id: r3d_imp02_interrompidas_total
+      default_entity_id: sensor.r3d_imp02_interrompidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp02_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('interrompidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP02 Canceladas explícitas total
+      unique_id: r3d_imp02_canceladas_total
+      default_entity_id: sensor.r3d_imp02_canceladas_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp02_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('canceladas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP02 Ocorrências de erro total
+      unique_id: r3d_imp02_alertas_total
+      default_entity_id: sensor.r3d_imp02_alertas_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp02_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('alertas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: ocorrências
+      icon: mdi:counter
+    - name: R3D IMP02 Término não identificado total
+      unique_id: r3d_imp02_indefinidas_total
+      default_entity_id: sensor.r3d_imp02_indefinidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp02_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('indefinidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP02 Ocupação Hoje
+      unique_id: r3d_imp02_ocupacao_dia
+      default_entity_id: sensor.r3d_imp02_ocupacao_dia
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp02_controle','dados') or {}).get('periodos',{}).get('dia',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP02 Ocupação Semana
+      unique_id: r3d_imp02_ocupacao_semana
+      default_entity_id: sensor.r3d_imp02_ocupacao_semana
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp02_controle','dados') or {}).get('periodos',{}).get('semana',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP02 Ocupação Mês
+      unique_id: r3d_imp02_ocupacao_mes
+      default_entity_id: sensor.r3d_imp02_ocupacao_mes
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp02_controle','dados') or {}).get('periodos',{}).get('mes',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP02 Ocupação Acumulado
+      unique_id: r3d_imp02_ocupacao_total
+      default_entity_id: sensor.r3d_imp02_ocupacao_total
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp02_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP03 Imprimindo total
+      unique_id: r3d_imp03_imprimindo_total
+      default_entity_id: sensor.r3d_imp03_imprimindo_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp03_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('imprimindo',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP03 Preparando total
+      unique_id: r3d_imp03_preparando_total
+      default_entity_id: sensor.r3d_imp03_preparando_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp03_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('preparando',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP03 Pausada total
+      unique_id: r3d_imp03_pausada_total
+      default_entity_id: sensor.r3d_imp03_pausada_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp03_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('pausada',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP03 Ociosa total
+      unique_id: r3d_imp03_ociosa_total
+      default_entity_id: sensor.r3d_imp03_ociosa_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp03_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('ociosa',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP03 Em erro total
+      unique_id: r3d_imp03_erro_total
+      default_entity_id: sensor.r3d_imp03_erro_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp03_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('erro',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP03 Offline total
+      unique_id: r3d_imp03_offline_total
+      default_entity_id: sensor.r3d_imp03_offline_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp03_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('offline',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP03 Sem dados total
+      unique_id: r3d_imp03_sem_dados_total
+      default_entity_id: sensor.r3d_imp03_sem_dados_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp03_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('sem_dados',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP03 Concluídas total
+      unique_id: r3d_imp03_concluidas_total
+      default_entity_id: sensor.r3d_imp03_concluidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp03_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('concluidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP03 Falhas/interrupções total
+      unique_id: r3d_imp03_interrompidas_total
+      default_entity_id: sensor.r3d_imp03_interrompidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp03_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('interrompidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP03 Canceladas explícitas total
+      unique_id: r3d_imp03_canceladas_total
+      default_entity_id: sensor.r3d_imp03_canceladas_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp03_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('canceladas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP03 Ocorrências de erro total
+      unique_id: r3d_imp03_alertas_total
+      default_entity_id: sensor.r3d_imp03_alertas_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp03_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('alertas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: ocorrências
+      icon: mdi:counter
+    - name: R3D IMP03 Término não identificado total
+      unique_id: r3d_imp03_indefinidas_total
+      default_entity_id: sensor.r3d_imp03_indefinidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp03_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('indefinidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP03 Ocupação Hoje
+      unique_id: r3d_imp03_ocupacao_dia
+      default_entity_id: sensor.r3d_imp03_ocupacao_dia
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp03_controle','dados') or {}).get('periodos',{}).get('dia',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP03 Ocupação Semana
+      unique_id: r3d_imp03_ocupacao_semana
+      default_entity_id: sensor.r3d_imp03_ocupacao_semana
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp03_controle','dados') or {}).get('periodos',{}).get('semana',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP03 Ocupação Mês
+      unique_id: r3d_imp03_ocupacao_mes
+      default_entity_id: sensor.r3d_imp03_ocupacao_mes
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp03_controle','dados') or {}).get('periodos',{}).get('mes',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP03 Ocupação Acumulado
+      unique_id: r3d_imp03_ocupacao_total
+      default_entity_id: sensor.r3d_imp03_ocupacao_total
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp03_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP04 Imprimindo total
+      unique_id: r3d_imp04_imprimindo_total
+      default_entity_id: sensor.r3d_imp04_imprimindo_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp04_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('imprimindo',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP04 Preparando total
+      unique_id: r3d_imp04_preparando_total
+      default_entity_id: sensor.r3d_imp04_preparando_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp04_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('preparando',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP04 Pausada total
+      unique_id: r3d_imp04_pausada_total
+      default_entity_id: sensor.r3d_imp04_pausada_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp04_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('pausada',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP04 Ociosa total
+      unique_id: r3d_imp04_ociosa_total
+      default_entity_id: sensor.r3d_imp04_ociosa_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp04_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('ociosa',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP04 Em erro total
+      unique_id: r3d_imp04_erro_total
+      default_entity_id: sensor.r3d_imp04_erro_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp04_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('erro',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP04 Offline total
+      unique_id: r3d_imp04_offline_total
+      default_entity_id: sensor.r3d_imp04_offline_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp04_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('offline',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP04 Sem dados total
+      unique_id: r3d_imp04_sem_dados_total
+      default_entity_id: sensor.r3d_imp04_sem_dados_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp04_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('sem_dados',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP04 Concluídas total
+      unique_id: r3d_imp04_concluidas_total
+      default_entity_id: sensor.r3d_imp04_concluidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp04_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('concluidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP04 Falhas/interrupções total
+      unique_id: r3d_imp04_interrompidas_total
+      default_entity_id: sensor.r3d_imp04_interrompidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp04_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('interrompidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP04 Canceladas explícitas total
+      unique_id: r3d_imp04_canceladas_total
+      default_entity_id: sensor.r3d_imp04_canceladas_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp04_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('canceladas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP04 Ocorrências de erro total
+      unique_id: r3d_imp04_alertas_total
+      default_entity_id: sensor.r3d_imp04_alertas_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp04_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('alertas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: ocorrências
+      icon: mdi:counter
+    - name: R3D IMP04 Término não identificado total
+      unique_id: r3d_imp04_indefinidas_total
+      default_entity_id: sensor.r3d_imp04_indefinidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp04_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('indefinidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP04 Ocupação Hoje
+      unique_id: r3d_imp04_ocupacao_dia
+      default_entity_id: sensor.r3d_imp04_ocupacao_dia
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp04_controle','dados') or {}).get('periodos',{}).get('dia',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP04 Ocupação Semana
+      unique_id: r3d_imp04_ocupacao_semana
+      default_entity_id: sensor.r3d_imp04_ocupacao_semana
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp04_controle','dados') or {}).get('periodos',{}).get('semana',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP04 Ocupação Mês
+      unique_id: r3d_imp04_ocupacao_mes
+      default_entity_id: sensor.r3d_imp04_ocupacao_mes
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp04_controle','dados') or {}).get('periodos',{}).get('mes',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP04 Ocupação Acumulado
+      unique_id: r3d_imp04_ocupacao_total
+      default_entity_id: sensor.r3d_imp04_ocupacao_total
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp04_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP05 Imprimindo total
+      unique_id: r3d_imp05_imprimindo_total
+      default_entity_id: sensor.r3d_imp05_imprimindo_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp05_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('imprimindo',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP05 Preparando total
+      unique_id: r3d_imp05_preparando_total
+      default_entity_id: sensor.r3d_imp05_preparando_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp05_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('preparando',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP05 Pausada total
+      unique_id: r3d_imp05_pausada_total
+      default_entity_id: sensor.r3d_imp05_pausada_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp05_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('pausada',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP05 Ociosa total
+      unique_id: r3d_imp05_ociosa_total
+      default_entity_id: sensor.r3d_imp05_ociosa_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp05_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('ociosa',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP05 Em erro total
+      unique_id: r3d_imp05_erro_total
+      default_entity_id: sensor.r3d_imp05_erro_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp05_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('erro',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP05 Offline total
+      unique_id: r3d_imp05_offline_total
+      default_entity_id: sensor.r3d_imp05_offline_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp05_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('offline',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP05 Sem dados total
+      unique_id: r3d_imp05_sem_dados_total
+      default_entity_id: sensor.r3d_imp05_sem_dados_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set d = state_attr('sensor.r3d_imp05_controle','dados') or {} %}
+        {% set v = d.get('periodos',{}).get('total',{}).get('valores',{}).get('sem_dados',0) %}
+        {{ (v | float(0) / 3600) | round(6) }}
+      state_class: total_increasing
+      unit_of_measurement: h
+      icon: mdi:timer-outline
+      device_class: duration
+    - name: R3D IMP05 Concluídas total
+      unique_id: r3d_imp05_concluidas_total
+      default_entity_id: sensor.r3d_imp05_concluidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp05_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('concluidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP05 Falhas/interrupções total
+      unique_id: r3d_imp05_interrompidas_total
+      default_entity_id: sensor.r3d_imp05_interrompidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp05_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('interrompidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP05 Canceladas explícitas total
+      unique_id: r3d_imp05_canceladas_total
+      default_entity_id: sensor.r3d_imp05_canceladas_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp05_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('canceladas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP05 Ocorrências de erro total
+      unique_id: r3d_imp05_alertas_total
+      default_entity_id: sensor.r3d_imp05_alertas_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp05_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('alertas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: ocorrências
+      icon: mdi:counter
+    - name: R3D IMP05 Término não identificado total
+      unique_id: r3d_imp05_indefinidas_total
+      default_entity_id: sensor.r3d_imp05_indefinidas_total
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {{ (state_attr('sensor.r3d_imp05_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}).get('indefinidas',0) | int(0) }}
+      state_class: total_increasing
+      unit_of_measurement: trabalhos
+      icon: mdi:counter
+    - name: R3D IMP05 Ocupação Hoje
+      unique_id: r3d_imp05_ocupacao_dia
+      default_entity_id: sensor.r3d_imp05_ocupacao_dia
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp05_controle','dados') or {}).get('periodos',{}).get('dia',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP05 Ocupação Semana
+      unique_id: r3d_imp05_ocupacao_semana
+      default_entity_id: sensor.r3d_imp05_ocupacao_semana
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp05_controle','dados') or {}).get('periodos',{}).get('semana',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP05 Ocupação Mês
+      unique_id: r3d_imp05_ocupacao_mes
+      default_entity_id: sensor.r3d_imp05_ocupacao_mes
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp05_controle','dados') or {}).get('periodos',{}).get('mes',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP05 Ocupação Acumulado
+      unique_id: r3d_imp05_ocupacao_total
+      default_entity_id: sensor.r3d_imp05_ocupacao_total
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp05_controle','dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D Frota Imprimindo período
+      unique_id: r3d_frota_imprimindo_periodo
+      default_entity_id: sensor.r3d_frota_imprimindo_periodo
+      unit_of_measurement: h
+      state: |-
+        {% set per = {'Últimas 24h':'h24','Semanal':'semana','Mensal':'mes','Acumulado':'total'}.get(states('input_select.r3d_periodo'),'h24') %}
+        {% set ns = namespace(t=0) %}
+        {% for ent in ['sensor.r3d_imp01_controle', 'sensor.r3d_imp02_controle', 'sensor.r3d_imp03_controle', 'sensor.r3d_imp04_controle', 'sensor.r3d_imp05_controle'] %}
+        {% set v = (state_attr(ent,'dados') or {}).get('periodos',{}).get(per,{}).get('valores',{}) %}
+        {% set ns.t = ns.t + (v.get('imprimindo',0) | float(0)) %}
+        {% endfor %}
+        {{ (ns.t / 3600) | round(2) }}
+      icon: mdi:printer-3d
+    - name: R3D Frota Ociosa período
+      unique_id: r3d_frota_ociosa_periodo
+      default_entity_id: sensor.r3d_frota_ociosa_periodo
+      unit_of_measurement: h
+      state: |-
+        {% set per = {'Últimas 24h':'h24','Semanal':'semana','Mensal':'mes','Acumulado':'total'}.get(states('input_select.r3d_periodo'),'h24') %}
+        {% set ns = namespace(t=0) %}
+        {% for ent in ['sensor.r3d_imp01_controle', 'sensor.r3d_imp02_controle', 'sensor.r3d_imp03_controle', 'sensor.r3d_imp04_controle', 'sensor.r3d_imp05_controle'] %}
+        {% set v = (state_attr(ent,'dados') or {}).get('periodos',{}).get(per,{}).get('valores',{}) %}
+        {% set ns.t = ns.t + (v.get('ociosa',0) | float(0)) %}
+        {% endfor %}
+        {{ (ns.t / 3600) | round(2) }}
+      icon: mdi:printer-3d
+    - name: R3D Frota Concluídas período
+      unique_id: r3d_frota_concluidas_periodo
+      default_entity_id: sensor.r3d_frota_concluidas_periodo
+      unit_of_measurement: trabalhos
+      state: |-
+        {% set per = {'Últimas 24h':'h24','Semanal':'semana','Mensal':'mes','Acumulado':'total'}.get(states('input_select.r3d_periodo'),'h24') %}
+        {% set ns = namespace(t=0) %}
+        {% for ent in ['sensor.r3d_imp01_controle', 'sensor.r3d_imp02_controle', 'sensor.r3d_imp03_controle', 'sensor.r3d_imp04_controle', 'sensor.r3d_imp05_controle'] %}
+        {% set ns.t = ns.t + ((state_attr(ent,'dados') or {}).get('periodos',{}).get(per,{}).get('valores',{}).get('concluidas',0) | int(0)) %}
+        {% endfor %}
+        {{ ns.t }}
+      icon: mdi:printer-3d
+    - name: R3D Frota Ocorrências de erro período
+      unique_id: r3d_frota_alertas_periodo
+      default_entity_id: sensor.r3d_frota_alertas_periodo
+      unit_of_measurement: ocorrências
+      state: |-
+        {% set per = {'Últimas 24h':'h24','Semanal':'semana','Mensal':'mes','Acumulado':'total'}.get(states('input_select.r3d_periodo'),'h24') %}
+        {% set ns = namespace(t=0) %}
+        {% for ent in ['sensor.r3d_imp01_controle', 'sensor.r3d_imp02_controle', 'sensor.r3d_imp03_controle', 'sensor.r3d_imp04_controle', 'sensor.r3d_imp05_controle'] %}
+        {% set ns.t = ns.t + ((state_attr(ent,'dados') or {}).get('periodos',{}).get(per,{}).get('valores',{}).get('alertas',0) | int(0)) %}
+        {% endfor %}
+        {{ ns.t }}
+      icon: mdi:printer-3d
+    - name: R3D IMP01 Ocupação período
+      unique_id: r3d_imp01_ocupacao_periodo
+      default_entity_id: sensor.r3d_imp01_ocupacao_periodo
+      unit_of_measurement: '%'
+      icon: mdi:gauge
+      state: |-
+        {% set per = {'Últimas 24h':'h24','Semanal':'semana','Mensal':'mes','Acumulado':'total'}.get(states('input_select.r3d_periodo'),'h24') %}
+        {{ states('sensor.r3d_imp01_ocupacao_' ~ per) | float(0) }}
+    - name: R3D IMP02 Ocupação período
+      unique_id: r3d_imp02_ocupacao_periodo
+      default_entity_id: sensor.r3d_imp02_ocupacao_periodo
+      unit_of_measurement: '%'
+      icon: mdi:gauge
+      state: |-
+        {% set per = {'Últimas 24h':'h24','Semanal':'semana','Mensal':'mes','Acumulado':'total'}.get(states('input_select.r3d_periodo'),'h24') %}
+        {{ states('sensor.r3d_imp02_ocupacao_' ~ per) | float(0) }}
+    - name: R3D IMP03 Ocupação período
+      unique_id: r3d_imp03_ocupacao_periodo
+      default_entity_id: sensor.r3d_imp03_ocupacao_periodo
+      unit_of_measurement: '%'
+      icon: mdi:gauge
+      state: |-
+        {% set per = {'Últimas 24h':'h24','Semanal':'semana','Mensal':'mes','Acumulado':'total'}.get(states('input_select.r3d_periodo'),'h24') %}
+        {{ states('sensor.r3d_imp03_ocupacao_' ~ per) | float(0) }}
+    - name: R3D IMP04 Ocupação período
+      unique_id: r3d_imp04_ocupacao_periodo
+      default_entity_id: sensor.r3d_imp04_ocupacao_periodo
+      unit_of_measurement: '%'
+      icon: mdi:gauge
+      state: |-
+        {% set per = {'Últimas 24h':'h24','Semanal':'semana','Mensal':'mes','Acumulado':'total'}.get(states('input_select.r3d_periodo'),'h24') %}
+        {{ states('sensor.r3d_imp04_ocupacao_' ~ per) | float(0) }}
+    - name: R3D IMP05 Ocupação período
+      unique_id: r3d_imp05_ocupacao_periodo
+      default_entity_id: sensor.r3d_imp05_ocupacao_periodo
+      unit_of_measurement: '%'
+      icon: mdi:gauge
+      state: |-
+        {% set per = {'Últimas 24h':'h24','Semanal':'semana','Mensal':'mes','Acumulado':'total'}.get(states('input_select.r3d_periodo'),'h24') %}
+        {{ states('sensor.r3d_imp05_ocupacao_' ~ per) | float(0) }}
+
+
+  # --- v2.0: ocupação ponderada da frota e meta complementar ---
+  - sensor:
+    - name: R3D Frota Ocupação dia
+      unique_id: r3d_frota_ocupacao_dia
+      default_entity_id: sensor.r3d_frota_ocupacao_dia
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: |-
+        {% set ns = namespace(p=0,t=0) %}
+        {% for i in range(1,6) %}
+        {% set v = (state_attr('sensor.r3d_imp%02d_controle' | format(i),'dados') or {}).get('periodos',{}).get('dia',{}).get('valores',{}) %}
+        {% set ns.p = ns.p + (v.get('imprimindo',0) | float(0)) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {% endfor %}
+        {{ ns.t > 0 }}
+      state: |-
+        {% set ns = namespace(p=0,t=0) %}
+        {% for i in range(1,6) %}
+        {% set v = (state_attr('sensor.r3d_imp%02d_controle' | format(i),'dados') or {}).get('periodos',{}).get('dia',{}).get('valores',{}) %}
+        {% set ns.p = ns.p + (v.get('imprimindo',0) | float(0)) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {% endfor %}
+        {{ (100 * ns.p / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D Frota Ocupação semana
+      unique_id: r3d_frota_ocupacao_semana
+      default_entity_id: sensor.r3d_frota_ocupacao_semana
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: |-
+        {% set ns = namespace(p=0,t=0) %}
+        {% for i in range(1,6) %}
+        {% set v = (state_attr('sensor.r3d_imp%02d_controle' | format(i),'dados') or {}).get('periodos',{}).get('semana',{}).get('valores',{}) %}
+        {% set ns.p = ns.p + (v.get('imprimindo',0) | float(0)) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {% endfor %}
+        {{ ns.t > 0 }}
+      state: |-
+        {% set ns = namespace(p=0,t=0) %}
+        {% for i in range(1,6) %}
+        {% set v = (state_attr('sensor.r3d_imp%02d_controle' | format(i),'dados') or {}).get('periodos',{}).get('semana',{}).get('valores',{}) %}
+        {% set ns.p = ns.p + (v.get('imprimindo',0) | float(0)) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {% endfor %}
+        {{ (100 * ns.p / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D Frota Ocupação mes
+      unique_id: r3d_frota_ocupacao_mes
+      default_entity_id: sensor.r3d_frota_ocupacao_mes
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: |-
+        {% set ns = namespace(p=0,t=0) %}
+        {% for i in range(1,6) %}
+        {% set v = (state_attr('sensor.r3d_imp%02d_controle' | format(i),'dados') or {}).get('periodos',{}).get('mes',{}).get('valores',{}) %}
+        {% set ns.p = ns.p + (v.get('imprimindo',0) | float(0)) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {% endfor %}
+        {{ ns.t > 0 }}
+      state: |-
+        {% set ns = namespace(p=0,t=0) %}
+        {% for i in range(1,6) %}
+        {% set v = (state_attr('sensor.r3d_imp%02d_controle' | format(i),'dados') or {}).get('periodos',{}).get('mes',{}).get('valores',{}) %}
+        {% set ns.p = ns.p + (v.get('imprimindo',0) | float(0)) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {% endfor %}
+        {{ (100 * ns.p / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D Frota Ocupação total
+      unique_id: r3d_frota_ocupacao_total
+      default_entity_id: sensor.r3d_frota_ocupacao_total
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: |-
+        {% set ns = namespace(p=0,t=0) %}
+        {% for i in range(1,6) %}
+        {% set v = (state_attr('sensor.r3d_imp%02d_controle' | format(i),'dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}) %}
+        {% set ns.p = ns.p + (v.get('imprimindo',0) | float(0)) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {% endfor %}
+        {{ ns.t > 0 }}
+      state: |-
+        {% set ns = namespace(p=0,t=0) %}
+        {% for i in range(1,6) %}
+        {% set v = (state_attr('sensor.r3d_imp%02d_controle' | format(i),'dados') or {}).get('periodos',{}).get('total',{}).get('valores',{}) %}
+        {% set ns.p = ns.p + (v.get('imprimindo',0) | float(0)) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {% endfor %}
+        {{ (100 * ns.p / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP01 Ocupação 24h
+      unique_id: r3d_imp01_ocupacao_h24
+      default_entity_id: sensor.r3d_imp01_ocupacao_h24
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp01_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp01_controle','dados') or {}).get('periodos',{}).get('h24',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP02 Ocupação 24h
+      unique_id: r3d_imp02_ocupacao_h24
+      default_entity_id: sensor.r3d_imp02_ocupacao_h24
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp02_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp02_controle','dados') or {}).get('periodos',{}).get('h24',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP03 Ocupação 24h
+      unique_id: r3d_imp03_ocupacao_h24
+      default_entity_id: sensor.r3d_imp03_ocupacao_h24
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp03_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp03_controle','dados') or {}).get('periodos',{}).get('h24',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP04 Ocupação 24h
+      unique_id: r3d_imp04_ocupacao_h24
+      default_entity_id: sensor.r3d_imp04_ocupacao_h24
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp04_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp04_controle','dados') or {}).get('periodos',{}).get('h24',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D IMP05 Ocupação 24h
+      unique_id: r3d_imp05_ocupacao_h24
+      default_entity_id: sensor.r3d_imp05_ocupacao_h24
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: '{{ state_attr(''sensor.r3d_imp05_controle'',''dados'') is mapping }}'
+      state: |-
+        {% set v = (state_attr('sensor.r3d_imp05_controle','dados') or {}).get('periodos',{}).get('h24',{}).get('valores',{}) %}
+        {% set ns = namespace(t=0) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {{ (100 * (v.get('imprimindo',0) | float(0)) / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D Frota Ocupação 24h
+      unique_id: r3d_frota_ocupacao_h24
+      default_entity_id: sensor.r3d_frota_ocupacao_h24
+      unit_of_measurement: '%'
+      state_class: measurement
+      icon: mdi:gauge
+      availability: |-
+        {% set ns = namespace(p=0,t=0) %}
+        {% for i in range(1,6) %}
+        {% set v = (state_attr('sensor.r3d_imp%02d_controle' | format(i),'dados') or {}).get('periodos',{}).get('h24',{}).get('valores',{}) %}
+        {% set ns.p = ns.p + (v.get('imprimindo',0) | float(0)) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {% endfor %}
+        {{ ns.t > 0 }}
+      state: |-
+        {% set ns = namespace(p=0,t=0) %}
+        {% for i in range(1,6) %}
+        {% set v = (state_attr('sensor.r3d_imp%02d_controle' | format(i),'dados') or {}).get('periodos',{}).get('h24',{}).get('valores',{}) %}
+        {% set ns.p = ns.p + (v.get('imprimindo',0) | float(0)) %}
+        {% for k in ['imprimindo','preparando','pausada','ociosa','erro','offline'] %}{% set ns.t = ns.t + (v.get(k,0) | float(0)) %}{% endfor %}
+        {% endfor %}
+        {{ (100 * ns.p / ns.t) | round(1) if ns.t > 0 else 0 }}
+    - name: R3D Meta ocioso
+      unique_id: r3d_meta_ocioso
+      default_entity_id: sensor.r3d_meta_ocioso
+      unit_of_measurement: '%'
+      icon: mdi:target
+      availability: '{{ has_value(''input_number.r3d_meta_imprimindo'') }}'
+      state: '{{ (100 - (states(''input_number.r3d_meta_imprimindo'') | float(0))) | round(1) }}'
+
+# v3.0: tempo por estado nas últimas 24 h, lido do histórico do próprio
+# sensor de controle (o mesmo que a timeline desenha). Resolução de ~36 s.
+sensor:
+- platform: history_stats
+  name: R3D IMP01 24h imprimindo
+  unique_id: r3d_imp01_24h_imprimindo
+  entity_id: sensor.r3d_imp01_controle
+  state: imprimindo
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP01 24h preparando
+  unique_id: r3d_imp01_24h_preparando
+  entity_id: sensor.r3d_imp01_controle
+  state: preparando
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP01 24h pausada
+  unique_id: r3d_imp01_24h_pausada
+  entity_id: sensor.r3d_imp01_controle
+  state: pausada
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP01 24h ociosa
+  unique_id: r3d_imp01_24h_ociosa
+  entity_id: sensor.r3d_imp01_controle
+  state: ociosa
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP01 24h erro
+  unique_id: r3d_imp01_24h_erro
+  entity_id: sensor.r3d_imp01_controle
+  state: erro
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP01 24h offline
+  unique_id: r3d_imp01_24h_offline
+  entity_id: sensor.r3d_imp01_controle
+  state: offline
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP01 24h sem_dados
+  unique_id: r3d_imp01_24h_sem_dados
+  entity_id: sensor.r3d_imp01_controle
+  state: sem_dados
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP02 24h imprimindo
+  unique_id: r3d_imp02_24h_imprimindo
+  entity_id: sensor.r3d_imp02_controle
+  state: imprimindo
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP02 24h preparando
+  unique_id: r3d_imp02_24h_preparando
+  entity_id: sensor.r3d_imp02_controle
+  state: preparando
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP02 24h pausada
+  unique_id: r3d_imp02_24h_pausada
+  entity_id: sensor.r3d_imp02_controle
+  state: pausada
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP02 24h ociosa
+  unique_id: r3d_imp02_24h_ociosa
+  entity_id: sensor.r3d_imp02_controle
+  state: ociosa
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP02 24h erro
+  unique_id: r3d_imp02_24h_erro
+  entity_id: sensor.r3d_imp02_controle
+  state: erro
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP02 24h offline
+  unique_id: r3d_imp02_24h_offline
+  entity_id: sensor.r3d_imp02_controle
+  state: offline
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP02 24h sem_dados
+  unique_id: r3d_imp02_24h_sem_dados
+  entity_id: sensor.r3d_imp02_controle
+  state: sem_dados
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP03 24h imprimindo
+  unique_id: r3d_imp03_24h_imprimindo
+  entity_id: sensor.r3d_imp03_controle
+  state: imprimindo
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP03 24h preparando
+  unique_id: r3d_imp03_24h_preparando
+  entity_id: sensor.r3d_imp03_controle
+  state: preparando
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP03 24h pausada
+  unique_id: r3d_imp03_24h_pausada
+  entity_id: sensor.r3d_imp03_controle
+  state: pausada
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP03 24h ociosa
+  unique_id: r3d_imp03_24h_ociosa
+  entity_id: sensor.r3d_imp03_controle
+  state: ociosa
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP03 24h erro
+  unique_id: r3d_imp03_24h_erro
+  entity_id: sensor.r3d_imp03_controle
+  state: erro
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP03 24h offline
+  unique_id: r3d_imp03_24h_offline
+  entity_id: sensor.r3d_imp03_controle
+  state: offline
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP03 24h sem_dados
+  unique_id: r3d_imp03_24h_sem_dados
+  entity_id: sensor.r3d_imp03_controle
+  state: sem_dados
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP04 24h imprimindo
+  unique_id: r3d_imp04_24h_imprimindo
+  entity_id: sensor.r3d_imp04_controle
+  state: imprimindo
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP04 24h preparando
+  unique_id: r3d_imp04_24h_preparando
+  entity_id: sensor.r3d_imp04_controle
+  state: preparando
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP04 24h pausada
+  unique_id: r3d_imp04_24h_pausada
+  entity_id: sensor.r3d_imp04_controle
+  state: pausada
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP04 24h ociosa
+  unique_id: r3d_imp04_24h_ociosa
+  entity_id: sensor.r3d_imp04_controle
+  state: ociosa
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP04 24h erro
+  unique_id: r3d_imp04_24h_erro
+  entity_id: sensor.r3d_imp04_controle
+  state: erro
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP04 24h offline
+  unique_id: r3d_imp04_24h_offline
+  entity_id: sensor.r3d_imp04_controle
+  state: offline
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP04 24h sem_dados
+  unique_id: r3d_imp04_24h_sem_dados
+  entity_id: sensor.r3d_imp04_controle
+  state: sem_dados
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP05 24h imprimindo
+  unique_id: r3d_imp05_24h_imprimindo
+  entity_id: sensor.r3d_imp05_controle
+  state: imprimindo
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP05 24h preparando
+  unique_id: r3d_imp05_24h_preparando
+  entity_id: sensor.r3d_imp05_controle
+  state: preparando
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP05 24h pausada
+  unique_id: r3d_imp05_24h_pausada
+  entity_id: sensor.r3d_imp05_controle
+  state: pausada
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP05 24h ociosa
+  unique_id: r3d_imp05_24h_ociosa
+  entity_id: sensor.r3d_imp05_controle
+  state: ociosa
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP05 24h erro
+  unique_id: r3d_imp05_24h_erro
+  entity_id: sensor.r3d_imp05_controle
+  state: erro
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP05 24h offline
+  unique_id: r3d_imp05_24h_offline
+  entity_id: sensor.r3d_imp05_controle
+  state: offline
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+- platform: history_stats
+  name: R3D IMP05 24h sem_dados
+  unique_id: r3d_imp05_24h_sem_dados
+  entity_id: sensor.r3d_imp05_controle
+  state: sem_dados
+  type: time
+  end: '{{ now() }}'
+  duration:
+    hours: 24
+
+# Meta persistente, sem initial para não sobrescrever escolha a cada reinício.
+input_number:
+  r3d_meta_imprimindo:
+    name: Meta imprimindo
+    icon: mdi:target
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: '%'

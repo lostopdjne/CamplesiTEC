@@ -1,0 +1,13 @@
+type: markdown
+title: Miniatura do trabalho
+content: >-
+  {% set sensor_id = 'sensor.imp05_metadados_miniatura' %}
+  {% set imagens = state_attr(sensor_id, 'thumbnails') or [] %}
+  {% set arquivo = state_attr(sensor_id, 'filename') or '' %}
+  {% if imagens and arquivo %}
+    {% set imagem = imagens | sort(attribute='width') | last %}
+    {% set pasta = arquivo.rsplit('/', 1)[0] ~ '/' if '/' in arquivo else '' %}
+    ![Miniatura do trabalho]({{ states('input_text.moonraker_url').rstrip('/') }}/server/files/gcodes/{{ (pasta ~ imagem.relative_path) | urlencode }})
+  {% else %}
+    Miniatura indisponível para este arquivo.
+  {% endif %}

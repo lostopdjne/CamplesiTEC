@@ -1,0 +1,24 @@
+title: Impressoras 3D
+views:
+  - title: Impressão
+    path: impressao
+    cards:
+      - type: entities
+        title: Trabalho atual
+        entities:
+          - entity: sensor.painel_3d_estado
+            name: Estado
+          - entity: sensor.impressora_arquivo
+            name: Arquivo
+          - entity: sensor.impressora_progresso
+            name: Progresso
+          - entity: sensor.impressora_bico
+            name: Temperatura do bico
+          - entity: sensor.impressora_mesa
+            name: Temperatura da mesa
+      - type: history-graph
+        title: Temperaturas nas últimas quatro horas
+        hours_to_show: 4
+        entities:
+          - sensor.impressora_bico
+          - sensor.impressora_mesa

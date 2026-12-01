@@ -1,0 +1,27 @@
+input_text:
+  moonraker_url:
+    name: URL local do Moonraker
+    max: 255
+
+################################################################################
+# IMPRESSORA 05 — MINIATURA DO MODELO
+# Consulta os metadados do arquivo atual na Snapmaker U1.
+################################################################################
+
+sensor:
+  - platform: rest
+    name: "IMP05 Metadados Miniatura"
+    unique_id: imp05_metadados_miniatura
+    resource_template: >-
+      {{ states('input_text.moonraker_url').rstrip('/') }}/server/files/metadata?{{ {
+        'filename': states('sensor.imp05_filename')
+      } | urlencode }}
+    method: GET
+    scan_interval: 60
+    timeout: 15
+    value_template: >-
+      {{ value_json.get('result', {}).get('modified', 0) }}
+    json_attributes_path: "$.result"
+    json_attributes:
+      - filename
+      - thumbnails

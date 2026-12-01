@@ -1,0 +1,49 @@
+{# Widget Android V2.1 · 28/11/2026 #}
+{%- macro curto(valor) -%}
+{%- set linha = valor.split()|join(' ') -%}
+{{ (linha[:17] ~ '…' if linha|length > 18 and linha is search('[MW@]{4}') else linha[:27] ~ '…' if linha|length > 28 else linha)|e }}
+{%- endmacro -%}
+{%- macro temp(entity) -%}
+{{ (states(entity)|float|round|int ~ '°C') if is_number(states(entity)) else '—' }}
+{%- endmacro -%}
+{%- set labels = {'pause':'PAUSADA','paused':'PAUSADA','running':'IMPRIMINDO','printing':'IMPRIMINDO','complete':'CONCLUÍDA','finish':'CONCLUÍDA','idle':'OCIOSA','standby':'OCIOSA','init':'INICIANDO','prepare':'PREPARANDO','slicing':'FATIANDO','cancelled':'CANCELADA','offline':'OFFLINE','unknown':'SEM DADOS','unavailable':'INDISPONÍVEL'} -%}
+<b>🖨️ IMPRESSORAS 3D</b><br><small>Produção · 5 impressoras</small>
+{%- for n in range(1,6) -%}
+  {%- set imp = 'imp%02d'|format(n) -%}
+  {%- set u1 = n == 5 -%}
+  {%- set status_id = 'sensor.imp05_print_state' if u1 else states.sensor | map(attribute='entity_id') | select('match','^sensor\.' ~ imp ~ '_a1_.*_print_status$') | first | default('sensor.' ~ imp ~ '_print_status') -%}
+  {%- set prefix = 'sensor.imp05_' if u1 else status_id[:-12] -%}
+  {%- set status = states(status_id) -%}
+  {%- set paused = status in ['pause','paused'] -%}
+  {%- set running = status in ['running','printing'] -%}
+  {%- set diag = 'sensor.' ~ imp ~ '_erro_descricao' -%}
+  {%- set active = state_attr(diag,'ativo') | bool(false) -%}
+  {%- set stage = states(prefix ~ 'current_stage') if not u1 else '' -%}
+  {%- set fault_stage = paused and stage.startswith('paused_') and stage not in ['paused_user','paused_user_gcode'] -%}
+  {%- set failed = status in ['failed','error'] -%}
+  {%- set tool = states('select.imp05_active_tool') if u1 else '' -%}
+  {%- set runout = u1 and paused and tool in ['T0','T1','T2','T3'] and is_state('binary_sensor.imp05_e' ~ tool[1] ~ '_filament','on') -%}
+  {%- set fault = active or failed or fault_stage or runout -%}
+  {%- set label = ('PAUSADA' if paused else 'FALHA' if failed else 'ERRO ATIVO') if fault else labels.get(status,status|upper) -%}
+  {%- set color = '#FF7777' if fault else '#FFC457' if paused else '#61D9A5' if running or status in ['finish','complete'] else '#B8C2D5' -%}
+  {%- set pct = states(prefix ~ 'print_progress') -%}
+<br><br><b>IMPRESSORA {{ '%02d'|format(n) }}{{ ' · U1' if u1 }}</b>　<font color="{{ color }}">● {{ label }}{% if (running or paused or failed) and is_number(pct) %} · {{ pct|float|round|int }}%{% endif %}</font>
+  {%- if fault -%}
+{%- set motivo = states(diag) if active and has_value(diag) else 'O filamento do Slot' ~ (tool[1]|int + 1) ~ ' acabou' if runout else stage|replace('paused_','')|replace('_',' ') if fault_stage else 'Falha sem descrição' -%}
+{%- set slots = motivo | regex_findall('(?i)filamento\\s+do\\s+(?:AMS\\s*\\d+\\s+)?slot\\s*(\\d+)\\s+acabou') -%}
+<br><font color="{{ color }}">{{ curto('O filamento do Slot' ~ slots[0] ~ ' acabou' if slots else motivo) }}</font>
+  {%- endif -%}
+  {%- if running or paused or failed or status in ['prepare','slicing'] -%}
+    {%- set file = prefix ~ ('filename' if u1 else 'gcode_filename') -%}
+<br>{{ curto(states(file)) if has_value(file) else 'Arquivo indisponível' }}
+    {%- set rem = prefix ~ ('time_remaining' if u1 else 'remaining_time') -%}
+    {%- set factor = {'s':1/60,'min':1,'h':60}.get(state_attr(rem,'unit_of_measurement')) -%}
+    {%- set minutes = (states(rem)|float * factor)|round|int if running and factor and is_number(states(rem)) and states(rem)|float >= 0 else none -%}
+    {%- set eta = as_timestamp(states(prefix ~ 'end_time'),none) if running and not u1 else none -%}
+<br>Resta: {{ ('%dh %02dmin'|format(minutes//60,minutes%60)) if minutes is not none else '—' }} · Fim: {{ (eta|timestamp_custom('%H:%M',true)) if eta else ((as_timestamp(now())+minutes*60)|timestamp_custom('%H:%M',true)) if minutes is not none else '—' }}
+  {%- elif status in ['finish','complete','idle','standby','cancelled'] -%}
+<br>Sem impressão em andamento
+  {%- endif -%}
+  
+<br><small>Bico{{ ' ' ~ tool if u1 and tool in ['T0','T1','T2','T3'] }}: {{ temp(prefix ~ (tool|lower ~ '_' if u1 else '') ~ 'nozzle_temperature') }}　·　Mesa: {{ temp(prefix ~ 'bed_temperature') }}</small>
+{%- endfor -%}

@@ -1,0 +1,13 @@
+template:
+  - sensor:
+      - name: "Painel 3D estado"
+        unique_id: painel_3d_estado
+        state: >-
+          {% set s = states('sensor.impressora_estado') | lower %}
+          {% if s in ['unavailable','unknown'] %}Sem dados
+          {% elif s in ['failed','error'] %}Falha
+          {% elif s in ['running','printing'] %}Imprimindo
+          {% elif s in ['pause','paused'] %}Pausada
+          {% elif s in ['idle','standby'] %}Ociosa
+          {% elif s in ['finish','complete','completed'] %}Concluída
+          {% else %}{{ s }}{% endif %}
